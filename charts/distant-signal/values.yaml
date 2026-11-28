@@ -2881,7 +2881,9 @@ ingestWriter:
   # Dublin's today (IOI_TRACKED_TRAIN_HISTORY_RETENTION_DAYS, 1 to 3650; a
   # value under ioiTrainHistoryRetentionDays counts as it). 30 matches
   # aggregator.trainsRetentionDays, the window a tracked GB train is kept
-  # (the same design, §4.3). Train data, not personal data.
+  # (the same design, §4.3). A train bound to a journey leg is kept past
+  # this for as long as the leg exists, up to IOI_TRAINS_SNAPSHOT_GUARD_MAX_DAYS
+  # (default 600, no chart value). Train data, not personal data.
   ioiTrackedTrainHistoryRetentionDays: 30
   # -- Seconds an entry may stay pending as unsupported (a schema or
   # envelope version newer than the writer's; it alerts as
