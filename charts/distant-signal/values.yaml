@@ -1630,7 +1630,7 @@ api:
     # -- The build tag (`build.<run id>-<commit>`), bumped with `digest` by
     # Renovate's ds-images group (renovate.json5). Empty means "use the
     # chart's appVersion".
-    tag: "build.46183904136-edf6f37ff0c4cb544cc59a6ae3be0d48f770f29b"
+    tag: "build.46188256105-f8ec960f2c013e1dd246440fe8e9a2d384f199bd"
     # -- Exact content digest (sha256:<64 hex chars>) of the pinned build.
     # When set, `distant-signal.image` (templates/_helpers.tpl) renders
     # `<repository>@<digest>`, ignoring `tag`/`appVersion` entirely --
@@ -1643,7 +1643,7 @@ api:
     # (repo split spec §5.4): ds-images for the services, ds-core for
     # ds-migrate. To hold one service back, revert its tag and digest in a
     # PR. Empty falls back to tag/appVersion.
-    digest: "sha256:230432d0a638b61e46be47212bfa87a0f538a8a9b452f049ace9489e5485f82e"
+    digest: "sha256:006f1067f3c7905707d5cd1f16c2964c98844688d120e9bc5a6f5af6fe0f34f5"
     # -- The repository this image is built from, as its
     # `org.opencontainers.image.source` label says: the api's
     # `/public/version` lists it (AGPL-3.0 §13), and release-order.py
