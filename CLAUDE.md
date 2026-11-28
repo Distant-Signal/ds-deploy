@@ -20,7 +20,9 @@ Distant-Signal/distant-signal, labelled `area:deploy`.
 
 Copied from `.github/workflows/ci.yml` (the lint, identity and licence jobs
 are Distant-Signal/ci's reusable workflows). Needs uv, Helm 4 and cosign;
-`../ci` is a Distant-Signal/ci checkout.
+`../ci` is a Distant-Signal/ci checkout (CI checks it out at the commit
+`ci.yml` pins, as `.ds-ci`), where `scripts/release-order.py` lives: this
+repository has no copy.
 
 ```sh
 uv sync --locked --group lint
@@ -39,8 +41,9 @@ uv run --no-sync scripts/check-alert-payloads.py --report --download-promtool /t
 uv run --no-sync scripts/check-components-chart.py     # and the other scripts/check-*-chart.py policy checks
 uv run --no-sync scripts/check-trust-header-netpol-chart.py   # trusted X-Real-IP / CF-Connecting-IP surfaces keep a NetworkPolicy for exactly their callers (the chart's clientTrustGuards refuse what widens them)
 uv run --no-sync scripts/check-config-defaults-chart.py --images   # the chart vs each pinned image's defaults (docker)
-uv run --no-sync scripts/release-order.py check --values charts/distant-signal/values.yaml --registry \
-  --migrations ../ds-core/crates/ds-store/migrations   # ds-core checked out at core-version
+git clone --depth 1 --branch "$(cat core-version)" https://github.com/Distant-Signal/ds-core ../ds-core   # ds-core at core-version
+uv run --no-sync python ../ci/scripts/release-order.py check --values charts/distant-signal/values.yaml --registry \
+  --migrations ../ds-core/crates/ds-store/migrations --grant-floors grant-floors.toml   # as ci.yml and chart.yml run it
 ```
 
 `values-minimal.yaml` (no external service), `values-example.yaml` and
@@ -71,8 +74,8 @@ each chart build as a deploy request, and the user approves it with a
 passkey. A green `main` can reach production soon after, so put risky
 changes behind off-by-default values.
 
-**Ordering** (`scripts/release-order.py`): every pinned image's
-`core-version` label is at most the pinned `ds-migrate`'s, the frontend's
+**Ordering** (Distant-Signal/ci's `scripts/release-order.py`, not in this
+repository): every pinned image's `core-version` label is at most the pinned `ds-migrate`'s, the frontend's
 `api-build` at most the pinned api's, and every image at least the floor of
 any versioned contract migration in the pinned ds-core release.
 
