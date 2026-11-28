@@ -51,6 +51,9 @@ writes nothing when one fails to verify. It needs cosign and network access
 to the registry and Sigstore; --cosign names the binary. --verify-pinned
 does that check alone, on every image values.yaml pins now (no tag, no
 services, nothing written): the CI job's check, when cosign is installed.
+A cosign run that fails on the network (Sigstore's TUF root, the registry,
+a timeout) is retried with backoff, up to VERIFY_ATTEMPTS runs; a rejected
+signature, or any other failure, is not.
 """
 
 import argparse
@@ -83,8 +86,25 @@ REVISION_LABEL = "org.opencontainers.image.revision"
 # The chart's pins: what tests/test_chart_pins.py accepts.
 SOURCE = re.compile(r"^https://github\.com/Distant-Signal/[a-z-]+$")
 VERIFY_WORKERS = 8
-VERIFY_ATTEMPTS = 3
+VERIFY_ATTEMPTS = 5
 VERIFY_BACKOFF_SECS = 5
+# What cosign prints when the network, not the image, is the problem: the
+# TUF fetch of Sigstore's trusted root, a registry or Rekor round trip.
+# Only a failure whose stderr matches (or a timeout) is retried; any other
+# exit, a bad or missing signature above all, fails at once. A failed
+# verification says "no matching signatures" or "none of the expected
+# identities matched", which also wins over a pattern here.
+TRANSIENT_COSIGN_ERROR = re.compile(
+    r"TUF|trusted[ _-]?root|root\.json|fetch|timeout|timed out|deadline exceeded"
+    r"|connection|temporar|unavailable|no such host|TLS handshake|unexpected EOF"
+    r"|too many requests|\b(?:429|500|502|503|504)\b",
+    re.IGNORECASE,
+)
+REJECTED_COSIGN_ERROR = re.compile(
+    r"no matching signatures|none of the expected identities matched"
+    r"|no signatures found|MANIFEST_UNKNOWN|NAME_UNKNOWN",
+    re.IGNORECASE,
+)
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 BUILD_TAG = re.compile(r"^build\.\d+-([0-9a-f]{40})$")
 REPOSITORY_LINE = re.compile(
@@ -242,6 +262,13 @@ def resolve_with_retries(
 # --- the signature --------------------------------------------------------
 
 
+def is_transient_cosign_failure(stderr: str) -> bool:
+    """Return whether cosign's STDERR looks like a network error, not a verdict."""
+    return not REJECTED_COSIGN_ERROR.search(stderr) and bool(
+        TRANSIENT_COSIGN_ERROR.search(stderr)
+    )
+
+
 def cosign_verifier(cosign: str) -> Verify:
     """Return a check that `cosign verify` accepts an image reference."""
 
@@ -271,7 +298,10 @@ def cosign_verifier(cosign: str) -> Verify:
                 result = None
             if result is not None and result.returncode == 0:
                 return
-            # A failure may be the network (Sigstore, the registry): try again.
+            # Retry only a transient failure (the network: Sigstore's TUF
+            # root, the registry); a rejected signature fails immediately.
+            if result is not None and not is_transient_cosign_failure(result.stderr):
+                break
             if attempt < VERIFY_ATTEMPTS:
                 time.sleep(attempt * VERIFY_BACKOFF_SECS)
         detail = (
