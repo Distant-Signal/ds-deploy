@@ -8,6 +8,7 @@ import importlib.util
 import json
 import pathlib
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -418,9 +419,65 @@ class PinImagesTest(unittest.TestCase):
         code, text, seen, _ = self.run_with_cosign(1, "api", "poller-tfl")
         self.assertEqual(code, 1)
         self.assertEqual(text, VALUES)
-        self.assertEqual(
-            len(seen.splitlines()), pin_images.VERIFY_ATTEMPTS, "one image, retried"
+        self.assertEqual(len(seen.splitlines()), 1, "a rejection is not retried")
+
+    def verify_with(
+        self, results: list[subprocess.CompletedProcess[str] | Exception]
+    ) -> tuple[Exception | None, int]:
+        """Run the verifier against canned cosign results.
+
+        Returns the PinError raised (if any) and how many times cosign ran.
+        """
+        run = unittest.mock.Mock(side_effect=results)
+        with (
+            unittest.mock.patch.object(pin_images.subprocess, "run", run),
+            unittest.mock.patch.object(pin_images.time, "sleep"),
+        ):
+            try:
+                pin_images.cosign_verifier("cosign")("ghcr.io/x@sha256:0")
+            except pin_images.PinError as error:
+                return error, run.call_count
+        return None, run.call_count
+
+    @staticmethod
+    def cosign_result(code: int, stderr: str) -> subprocess.CompletedProcess[str]:
+        """Return a finished cosign run."""
+        return subprocess.CompletedProcess(["cosign"], code, "", stderr)
+
+    def test_a_tuf_fetch_error_is_retried_until_it_passes(self) -> None:
+        """A transient trusted-root failure is retried, then verifies."""
+        tuf = self.cosign_result(
+            1, "Error: initializing tuf: fetching trusted root: connection reset"
         )
+        error, runs = self.verify_with([tuf, tuf, self.cosign_result(0, "")])
+        self.assertIsNone(error)
+        self.assertEqual(runs, 3)
+
+    def test_a_timeout_is_retried(self) -> None:
+        """A cosign that times out is run again."""
+        timeout = subprocess.TimeoutExpired("cosign", 120)
+        error, runs = self.verify_with([timeout, self.cosign_result(0, "")])
+        self.assertIsNone(error)
+        self.assertEqual(runs, 2)
+
+    def test_a_transient_error_gives_up_after_the_attempt_budget(self) -> None:
+        """A network error that never clears still fails, boundedly."""
+        tuf = self.cosign_result(1, "error: TUF: failed to download root.json")
+        error, runs = self.verify_with([tuf] * pin_images.VERIFY_ATTEMPTS)
+        self.assertIsInstance(error, pin_images.PinError)
+        self.assertEqual(runs, pin_images.VERIFY_ATTEMPTS)
+
+    def test_a_rejected_signature_fails_at_once(self) -> None:
+        """No retry for a verdict, even when the text mentions the network."""
+        for stderr in (
+            "Error: no matching signatures: none of the expected identities matched",
+            "Error: no matching signatures: fetch of certificate chain ok",
+            "some other failure",
+        ):
+            with self.subTest(stderr=stderr):
+                error, runs = self.verify_with([self.cosign_result(1, stderr)] * 5)
+                self.assertIsInstance(error, pin_images.PinError)
+                self.assertEqual(runs, 1)
 
     def test_signatures_are_not_checked_by_default(self) -> None:
         """Without the flag cosign is never run, even when it would fail."""
