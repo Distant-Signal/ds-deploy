@@ -2783,10 +2783,10 @@ ingestWriter:
   enabled: false
   image:
     repository: ghcr.io/distant-signal/images/ingest-writer
-    tag: "build.46201256647-f5e9f014b83a0e636648e5b6e8b0db139110658a"
+    tag: "build.46286589110-716715bbb2454b53ffabafe2f1e4393ea43e5344"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:9b9577c4031e073ec8cdcbb30c8d5bdfb41bd2239b38b6dbe275d5fc08d5aaaa"
+    digest: "sha256:779a1c6ee0cb951c5d511cdb77613c50c280d8f9716e10ae786834930ebaa52e"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4267,10 +4267,10 @@ enricher:
 trustConsumer:
   image:
     repository: ghcr.io/distant-signal/images/trust-consumer
-    tag: "build.46201256647-f5e9f014b83a0e636648e5b6e8b0db139110658a"
+    tag: "build.46286589110-716715bbb2454b53ffabafe2f1e4393ea43e5344"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:bc0b086cf159862e38b2ab22ca6a24021ef969713eec871d3fdeab5cb1c0e912"
+    digest: "sha256:23857be97a42102cbe86d89e9e83bbb8c8724fb6d0c10369919600584e109432"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4418,10 +4418,10 @@ trustConsumer:
 fullCoverageConsumer:
   image:
     repository: ghcr.io/distant-signal/images/full-coverage-consumer
-    tag: "build.46201256647-f5e9f014b83a0e636648e5b6e8b0db139110658a"
+    tag: "build.46286589110-716715bbb2454b53ffabafe2f1e4393ea43e5344"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:8b20c2b6018ee94f9dc4e9819bcc1ea9db8332b99dc1f5346571e5ba66832f1b"
+    digest: "sha256:fbb978d76ab071d7e7a07030f4700874aaec9e38965453f74de2a50b3bf1b15b"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4550,10 +4550,10 @@ fullCoverageConsumer:
 trustBacklogConsumer:
   image:
     repository: ghcr.io/distant-signal/images/trust-backlog-consumer
-    tag: "build.46201256647-f5e9f014b83a0e636648e5b6e8b0db139110658a"
+    tag: "build.46286589110-716715bbb2454b53ffabafe2f1e4393ea43e5344"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:a2ab823df8dee304ece6f055365b4d0359b66487e91f233974624dfb7dcf8ef4"
+    digest: "sha256:cc25f520873d702aaad1000c64650263c6896fd0b8a28c6f06f0c159860740f9"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4622,7 +4622,9 @@ trustBacklogConsumer:
   # 2026-11-18 trial: TRUST coverage of Darwin actual calls at
   # previously-uncatalogued stations rose from 4.5% to 99.4%, catalogued
   # stations unchanged, for about +9% rows/day and +0.2 GB at current
-  # retention. The image's own default is false; this value overrides it.
+  # retention. The image's own default has been true since the ds-ingest build
+  # that stores unmapped STANOX movements; the value is still rendered, so
+  # a roll back to false stays explicit.
   # Roll back by setting false (the Deployment restarts, Recreate: a few
   # seconds' gap, the consumer group keeps its entries; rows already
   # written stay until retention prunes them). Needs a trust-backlog-consumer
@@ -4676,10 +4678,10 @@ movementRelay:
   enabled: true
   image:
     repository: ghcr.io/distant-signal/images/movement-relay
-    tag: "build.46201256647-f5e9f014b83a0e636648e5b6e8b0db139110658a"
+    tag: "build.46286589110-716715bbb2454b53ffabafe2f1e4393ea43e5344"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:7a0f4cc2241c8040423b5aaf4dbce5bdbacccfd55efa0c573c88b8e6b6a01be8"
+    digest: "sha256:cc1c3fd15b27099a9d1e58c64cfca1223d9d8de6235e7fc53f831ace254981a4"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4806,9 +4808,9 @@ darwinRelay:
   enabled: false
   image:
     repository: ghcr.io/distant-signal/images/darwin-relay
-    tag: "build.46201256647-f5e9f014b83a0e636648e5b6e8b0db139110658a"
+    tag: "build.46286589110-716715bbb2454b53ffabafe2f1e4393ea43e5344"
     # -- Content digest override (see api.image.digest).
-    digest: "sha256:d15a4144a031aa526e880f1a1f28648378b9d5d505d530294338a5d25a0930a4"
+    digest: "sha256:01b0a687421fe80c1a68a954bf4011eb3f6a990904647710d012deef6b613475"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
