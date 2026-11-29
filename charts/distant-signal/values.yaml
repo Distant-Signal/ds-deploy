@@ -7276,6 +7276,22 @@ metrics:
       threshold: 0
       for: 0m
       severity: warning
+    # DistantSignalTrustBacklogNoLocationDrops: trust-backlog-consumer
+    # dropped at least `minDropped` movements with no STANOX
+    # (movement_no_location_dropped_total) within `window`, and they were
+    # over `ratio` of the movements it handled (those plus the stored
+    # ones, timestamp_correction_total). Dropping a movement with no location
+    # is unavoidable at a low level; this is a signal that the feed changed,
+    # so it is a warning. Measured 2026-11-29 (after ds-ingest PR #50, about
+    # 21k movements an hour): no drop at all; the ratio gives 1% (about 200 an
+    # hour at peak), the floor keeps a quiet hour from firing.
+    trustBacklogNoLocation:
+      enabled: true
+      window: 1h
+      minDropped: 100
+      ratio: 0.01
+      for: 30m
+      severity: warning
     # DistantSignalEnricherErrors: over `window`, more than errorRatio of an
     # LLM call site's calls failed, with at least minErrors failures.
     enricherErrors:

@@ -42,7 +42,7 @@ so that clause fired on every rollout.
 {{- $runbookBase := trimSuffix "/" $rule.runbookBaseUrl }}
 {{- $runbook := printf "%s/docs/alerts.md" $runbookBase }}
 {{- $extraLabels := $rule.ruleLabels | default dict }}
-{{- $movementOn := and .Values.movementRelay.enabled (or $rule.movementLag.enabled $rule.movementLagGrowing.enabled $rule.streamGap.enabled $rule.deadLetter.enabled $rule.deadLetterFull.enabled ($rule.relayPublishFailing).enabled ($rule.relayNotPublishing).enabled ($rule.relayNotReady).enabled ($rule.relayKafkaLag).enabled ($rule.relayPartitionsUnassigned).enabled ($rule.redisPersistence).enabled ($rule.groupRecreated).enabled ($rule.deadLetterExpiring).enabled ($rule.longPending).enabled ($rule.parseEnvelope).enabled) }}
+{{- $movementOn := and .Values.movementRelay.enabled (or $rule.movementLag.enabled $rule.movementLagGrowing.enabled $rule.streamGap.enabled $rule.deadLetter.enabled $rule.deadLetterFull.enabled ($rule.relayPublishFailing).enabled ($rule.relayNotPublishing).enabled ($rule.relayNotReady).enabled ($rule.relayKafkaLag).enabled ($rule.relayPartitionsUnassigned).enabled ($rule.redisPersistence).enabled ($rule.groupRecreated).enabled ($rule.deadLetterExpiring).enabled ($rule.longPending).enabled ($rule.parseEnvelope).enabled ($rule.trustBacklogNoLocation).enabled) }}
 {{- $fcwOn := and ($rule.fullCoverageWindow).enabled .Values.fullCoverageConsumer.windowedStats.enabled }}
 {{- $pipelineOn := and ($rule.schedulePipeline).enabled .Values.scheduleFeed.enabled }}
 {{- $sftpOn := and ($rule.scheduleSftp).enabled .Values.scheduleFeed.enabled .Values.scheduleFeed.sftp.enabled .Values.scheduleFeed.sftp.telemetry.enabled }}
@@ -824,6 +824,45 @@ spec:
             summary: "{{ "{{ $labels.consumer }}" }} dropped bad TRUST {{ "{{ $labels.msg_type }}" }} envelopes"
             description: "{{ "{{ $value | humanize }}" }} in {{ .window }} did not match the known shape. A steady rate means the feed's schema changed."
             runbook_url: {{ printf "%s#distantsignaltrustenvelopeparsedrops" $runbook | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with $rule.trustBacklogNoLocation }}
+        {{- if .enabled }}
+        {{- /*
+        ds-ingest PR #50: trust-backlog-consumer stores a movement whose
+        STANOX has no CRS (unmapped_stored_total) and still drops one with
+        no STANOX at all (movement_no_location_dropped_total), the only
+        movements it cannot keep. A trickle is expected; a rising share
+        means the feed changed shape. The denominator is every movement
+        stored (timestamp_correction_total, one count per stored movement,
+        all outcomes) plus the drops. The drops counter appears on its
+        first drop, so the first one after a restart is not counted by
+        increase(); the minDropped floor covers that. It is a signal, not
+        a page.
+        */}}
+        {{- $d := printf `sum by (namespace) (increase(distant_signal_trust_backlog_consumer_movement_no_location_dropped_total{namespace="%s"}[%s]))` $ns .window }}
+        {{- $t := printf `sum by (namespace) (increase(distant_signal_trust_backlog_consumer_timestamp_correction_total{namespace="%s"}[%s]))` $ns .window }}
+        - record: distant_signal:trust_backlog_no_location_drops:increase
+          expr: |
+            {{ $d }}
+        - record: distant_signal:trust_backlog_no_location_drops:ratio
+          expr: |
+            {{ $d }} / ({{ $d }} + {{ $t }})
+        - alert: DistantSignalTrustBacklogNoLocationDrops
+          expr: |
+            distant_signal:trust_backlog_no_location_drops:ratio{namespace="{{ $ns }}"} > {{ .ratio }}
+            and on (namespace)
+            distant_signal:trust_backlog_no_location_drops:increase{namespace="{{ $ns }}"} >= {{ .minDropped }}
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "trust-backlog-consumer is dropping movements with no location"
+            description: "Over {{ .ratio }} of the movements handled in {{ .window }} had no STANOX and were dropped. A trickle is normal; a steady share means the feed changed."
+            runbook_url: {{ printf "%s#distantsignaltrustbacklognolocationdrops" $runbook | quote }}
         {{- end }}
         {{- end }}
     {{- end }}
