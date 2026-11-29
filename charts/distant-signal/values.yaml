@@ -6031,10 +6031,10 @@ scheduleFeed:
     progressStallSecs: 7200
     image:
       repository: ghcr.io/distant-signal/images/schedule-reference
-      tag: "build.46188256105-f8ec960f2c013e1dd246440fe8e9a2d384f199bd"
+      tag: "build.46290466827-8d089ca7bb911bab86fbc4a7f706d0e33246badf"
       # -- Content digest override. See api.image.digest's own comment above
       # for the full rationale; same shape here.
-      digest: "sha256:7ef7252086138ed82d3867cb5d674ee9c7ab503f1b2c3aa61e425d624e09449e"
+      digest: "sha256:e61393a3812df877ea267f1c3e409e3ed91e6e33f053dc5f4cd710d54e3e4999"
       # -- Source repository. See api.image.source.
       source: https://github.com/Distant-Signal/ds-api
       pullPolicy: IfNotPresent
