@@ -1630,7 +1630,7 @@ api:
     # -- The build tag (`build.<run id>-<commit>`), bumped with `digest` by
     # Renovate's ds-images group (renovate.json5). Empty means "use the
     # chart's appVersion".
-    tag: "build.46188256105-f8ec960f2c013e1dd246440fe8e9a2d384f199bd"
+    tag: "build.46255422774-209585ffe0fbccc267497e720d3a67addb65f476"
     # -- Exact content digest (sha256:<64 hex chars>) of the pinned build.
     # When set, `distant-signal.image` (templates/_helpers.tpl) renders
     # `<repository>@<digest>`, ignoring `tag`/`appVersion` entirely --
@@ -1643,7 +1643,7 @@ api:
     # (repo split spec §5.4): ds-images for the services, ds-core for
     # ds-migrate. To hold one service back, revert its tag and digest in a
     # PR. Empty falls back to tag/appVersion.
-    digest: "sha256:006f1067f3c7905707d5cd1f16c2964c98844688d120e9bc5a6f5af6fe0f34f5"
+    digest: "sha256:ba6b6ce16aacf38b2d0c09cb426c8e91517c91a09f72783e4e950f636723e50a"
     # -- The repository this image is built from, as its
     # `org.opencontainers.image.source` label says: the api's
     # `/public/version` lists it (AGPL-3.0 §13), and release-order.py
@@ -2177,7 +2177,8 @@ api:
   journeyTightConnections:
     enabled: false
   # -- The public station board (STATION_BOARD_ENABLED,
-  # STATION_BOARD_NO_BOOKED_PLATFORM_CRS): `GET /public/stations/{crs}/board`
+  # STATION_BOARD_NO_BOOKED_PLATFORM_CRS, STATION_BOARD_WEAK_PREDICTION_OPERATORS,
+  # STATION_BOARD_WEAK_PREDICTION_CRS): `GET /public/stations/{crs}/board`
   # answers a station's live departures and arrivals. Off, the route
   # answers 404. Order: the api carries this first; keep it off until the
   # website's board is deployed and the owner agrees. Off by default.
@@ -2191,6 +2192,15 @@ api:
     # invalid code, so the chart fails to render one (three capital letters
     # per entry, no spaces).
     noBookedPlatformCrs: ""
+    # -- The operators (two-letter TOC codes) whose predicted platform is
+    # weak (STATION_BOARD_WEAK_PREDICTION_OPERATORS): a comma-separated
+    # list. The default is the api's own; set and blank means none.
+    weakPredictionOperators: "CH,GC,GR,GW,LM,SW,VT"
+    # -- The stations whose predicted platform is weak
+    # (STATION_BOARD_WEAK_PREDICTION_CRS): a comma-separated list of
+    # three-letter station codes. The default is the api's own; set and
+    # blank means none.
+    weakPredictionCrs: "EUS,KGX,MYB,PAD,STP,VIC"
   # -- Log out everywhere (LOGOUT_EVERYWHERE_ENABLED, SSO_END_SESSION_URL):
   # `POST /auth/logout-everywhere` ends all of the user's website sessions
   # and the single sign-on session, and revokes the user's MCP tokens and
@@ -3049,14 +3059,18 @@ devAuthentik:
 # replicas: 1 with strategy Recreate for the same reason -- a RollingUpdate
 # would briefly run two.
 aggregator:
+  # -- Which samples the delay statistics keep (SAMPLE_FILTER_MODE):
+  # `legacy`, `shadow` or `touches`. `legacy` is the aggregator's behaviour
+  # before the setting; see ds-workers' docs/sample-filter.md.
+  sampleFilterMode: legacy
   # -- /livez stall window (see workerHealth): one aggregation pass. The retention prunes (and cold-archive uploads when archive.enabled) run on their own task since SVC-06; if that task dies the process exits.
   progressStallSecs: 1800
   image:
     repository: ghcr.io/distant-signal/images/aggregator
-    tag: "build.46200963739-4e3adf426ae4495f4a04c68a5dc053eb1d7b813d"
+    tag: "build.46206324838-0c755452450b599d1f6dfc9bc4a4c08b5b8920dd"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:b65b4a127b027d766f5fffd0e23593b654ef32fae5614353b47c116f5bd56079"
+    digest: "sha256:fe638912fec8c5bb2c1449378d4703f25a04bc5638d5056be948000a384bfb6b"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-workers
     pullPolicy: IfNotPresent
@@ -6321,10 +6335,10 @@ railMcp:
 frontend:
   image:
     repository: ghcr.io/distant-signal/images/frontend
-    tag: "build.46187054340-2724d7ba7740399652e09b52f646743e55b2ab6d"
+    tag: "build.46257427491-62b33513fadf0185be35339f59090c7ad34024b0"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:4031453c3718c92029c9af4b5c9d7a64e3baa1af18cfc0c2e1d68b0025324e06"
+    digest: "sha256:40bcb7d60451b8701a12c6aa6f0d2dab5649f7b4df175ac33eae9855c8e4b2e5"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/distant-signal
     pullPolicy: IfNotPresent

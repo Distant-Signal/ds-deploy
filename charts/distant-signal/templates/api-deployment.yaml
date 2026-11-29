@@ -631,10 +631,22 @@ with api.extraEnv, which replaces an entry of the same name.
             {{- if and $noBookedPlatformCrs (not (regexMatch "^[A-Z]{3}(,[A-Z]{3})*$" $noBookedPlatformCrs)) }}
             {{- fail (printf "api.stationBoard.noBookedPlatformCrs is %q: it must be empty or a comma-separated list of three-letter station codes in capitals, with no spaces." $noBookedPlatformCrs) }}
             {{- end }}
+            {{- $weakPredictionOperators := dig "weakPredictionOperators" "CH,GC,GR,GW,LM,SW,VT" $stationBoard | toString }}
+            {{- if and $weakPredictionOperators (not (regexMatch "^[A-Z0-9]{2}(,[A-Z0-9]{2})*$" $weakPredictionOperators)) }}
+            {{- fail (printf "api.stationBoard.weakPredictionOperators is %q: it must be empty or a comma-separated list of two-character operator codes in capitals, with no spaces." $weakPredictionOperators) }}
+            {{- end }}
+            {{- $weakPredictionCrs := dig "weakPredictionCrs" "EUS,KGX,MYB,PAD,STP,VIC" $stationBoard | toString }}
+            {{- if and $weakPredictionCrs (not (regexMatch "^[A-Z]{3}(,[A-Z]{3})*$" $weakPredictionCrs)) }}
+            {{- fail (printf "api.stationBoard.weakPredictionCrs is %q: it must be empty or a comma-separated list of three-letter station codes in capitals, with no spaces." $weakPredictionCrs) }}
+            {{- end }}
             - name: STATION_BOARD_ENABLED
               value: {{ dig "enabled" false $stationBoard | quote }}
             - name: STATION_BOARD_NO_BOOKED_PLATFORM_CRS
               value: {{ $noBookedPlatformCrs | quote }}
+            - name: STATION_BOARD_WEAK_PREDICTION_OPERATORS
+              value: {{ $weakPredictionOperators | quote }}
+            - name: STATION_BOARD_WEAK_PREDICTION_CRS
+              value: {{ $weakPredictionCrs | quote }}
             {{- /* Log out everywhere -- see api.logoutEverywhere in values.yaml.
                  The api refuses to start on an invalid SSO_END_SESSION_URL
                  and on the switch without one, so the URL is rendered only

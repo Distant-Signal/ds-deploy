@@ -167,6 +167,10 @@ with aggregator.extraEnv, which replaces an entry of the same name.
             # /livez + /healthz listener (SVC-08/INF-9) -- see workerHealth.
             - name: HEALTH_BIND_URL
               value: {{ printf "0.0.0.0:%d" (int .Values.workerHealth.port) | quote }}
+            # Which samples the delay statistics keep -- see
+            # aggregator.sampleFilterMode in values.yaml.
+            - name: SAMPLE_FILTER_MODE
+              value: {{ .Values.aggregator.sampleFilterMode | default "legacy" | quote }}
             - name: PROGRESS_STALL_SECS
               value: {{ .Values.aggregator.progressStallSecs | quote }}
             - name: RUST_LOG
