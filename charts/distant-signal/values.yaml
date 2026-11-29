@@ -1630,7 +1630,7 @@ api:
     # -- The build tag (`build.<run id>-<commit>`), bumped with `digest` by
     # Renovate's ds-images group (renovate.json5). Empty means "use the
     # chart's appVersion".
-    tag: "build.46255422774-209585ffe0fbccc267497e720d3a67addb65f476"
+    tag: "build.46262736478-c6cf5265214b79f2935b9a73e8062a4636d9b611"
     # -- Exact content digest (sha256:<64 hex chars>) of the pinned build.
     # When set, `distant-signal.image` (templates/_helpers.tpl) renders
     # `<repository>@<digest>`, ignoring `tag`/`appVersion` entirely --
@@ -1643,7 +1643,7 @@ api:
     # (repo split spec §5.4): ds-images for the services, ds-core for
     # ds-migrate. To hold one service back, revert its tag and digest in a
     # PR. Empty falls back to tag/appVersion.
-    digest: "sha256:ba6b6ce16aacf38b2d0c09cb426c8e91517c91a09f72783e4e950f636723e50a"
+    digest: "sha256:2091b6e1488687edddc516635c9744c42154825dd90510f62f3c223cdc9fa09c"
     # -- The repository this image is built from, as its
     # `org.opencontainers.image.source` label says: the api's
     # `/public/version` lists it (AGPL-3.0 §13), and release-order.py
@@ -6335,10 +6335,10 @@ railMcp:
 frontend:
   image:
     repository: ghcr.io/distant-signal/images/frontend
-    tag: "build.46257427491-62b33513fadf0185be35339f59090c7ad34024b0"
+    tag: "build.46266180710-3a6b97bb3e656bf374d7430c498f15f071640c24"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:40bcb7d60451b8701a12c6aa6f0d2dab5649f7b4df175ac33eae9855c8e4b2e5"
+    digest: "sha256:f515f3c862531e10f43f237b9289528ef21af355e6fc5bedb0515c9c3531de39"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/distant-signal
     pullPolicy: IfNotPresent
