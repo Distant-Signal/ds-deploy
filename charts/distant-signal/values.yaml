@@ -2617,9 +2617,9 @@ migrate:
     # vendors; release-order.py checks every pinned image was built against
     # at most this release. Renovate's ds-core group bumps both, with the
     # digest.
-    tag: v0.22.0
+    tag: v0.22.1
     # -- The release's digest (its release notes list it).
-    digest: "sha256:e45c296f050967a2964b46fad3d218674a2c45091ad09e9d076f59c01eaf695f"
+    digest: "sha256:da652a6db2eed8dd40f840bb0f6b2d859e27d478517515855fcd347b4e667fb7"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-core
     pullPolicy: IfNotPresent
