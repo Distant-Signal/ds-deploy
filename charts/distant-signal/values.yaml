@@ -1449,10 +1449,10 @@ pollers:
     enabled: false
     image:
       repository: ghcr.io/distant-signal/images/poller-ldbws
-      tag: "build.46268421156-91a1004338f768831d74b8605425daec4ed9d277"
+      tag: "build.46603178186-9acf23fe1e7b7bf5e23ef67983abd30fa5f23652"
       # -- Content digest override. See api.image.digest's own comment below
       # for the full rationale; same shape here.
-      digest: "sha256:faad4f668f35ae327255a6c6df438d283e3d8979acd5a8051b9934e5829a3770"
+      digest: "sha256:9b569ee55458d72e6dbec31329b6d9c4a2ba5068f5db8dca9c74e4a309ddf09f"
       # -- Source repository. See api.image.source.
       source: https://github.com/Distant-Signal/ds-pollers
       pullPolicy: IfNotPresent
@@ -6350,10 +6350,10 @@ railMcp:
 frontend:
   image:
     repository: ghcr.io/distant-signal/images/frontend
-    tag: "build.46288018756-c01316625325bf873341e70d7327f33757a6fcb3"
+    tag: "build.46599752901-796be64332a66b00e157c600e30907e6666d1a18"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:f413997b59c7bd9128916eb672c8e18acbc4ce4d1d7cd90442c44daad74e2167"
+    digest: "sha256:232bad4764ca507d836514847c40769159135ac7282176317c0f446e3f3ab3c9"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/distant-signal
     pullPolicy: IfNotPresent
