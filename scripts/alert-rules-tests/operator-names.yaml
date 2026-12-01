@@ -1,0 +1,32 @@
+# promtool unit tests for DistantSignalOperatorCodeUnnamed: a series of the
+# api's lazily registered gauge exists for 1h or more.
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  # No series: every operator code is named.
+  - interval: 1m
+    input_series:
+      - series: 'up{namespace="distant-signal", pod="api"}'
+        values: '1x200'
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: DistantSignalOperatorCodeUnnamed
+        exp_alerts: []
+
+  # One unnamed code, present from 0: pending for 1h, then firing.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_operator_codes_unnamed{namespace="distant-signal", pod="api", code="ZZ"}'
+        values: '12x200'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DistantSignalOperatorCodeUnnamed
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: DistantSignalOperatorCodeUnnamed
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, code: ZZ}
+            exp_annotations:
+              summary: timetable operator ZZ has no display name
+              description: Timetable operator ZZ has no display name. Add it to ds-api crates/api/reference-data/operator-names.csv.
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaloperatorcodeunnamed

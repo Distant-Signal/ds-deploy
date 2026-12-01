@@ -55,6 +55,7 @@ so that clause fired on every rollout.
 {{- $signupSpikeOn := ($rule.userSignupSpike).enabled }}
 {{- $missingNamesOn := ($rule.loginMissingNameClaims).enabled }}
 {{- $bankHolidaysOn := and ($rule.bankHolidaysStale).enabled (dig "bankHolidays" "enabled" false .Values.api) }}
+{{- $operatorNamesOn := ($rule.operatorCodeUnnamed).enabled }}
 {{- $archiveExpiryOn := and ($rule.archiveExpiry).enabled .Values.archive.enabled (.Values.archive.expiry).enabled }}
 {{- $postgresDownOn := ($rule.postgresDown).enabled }}
 {{- $apiDbDownOn := ($rule.apiDatabaseDown).enabled }}
@@ -79,7 +80,7 @@ so that clause fired on every rollout.
 {{- $poolTimeoutsOn := ($rule.dbPoolAcquireTimeouts).enabled }}
 {{- $directWritesOn := ($rule.directWritesFailing).enabled }}
 {{- $feedMarkerOn := and ($rule.scheduleFeedMarkerStale).enabled .Values.scheduleFeed.enabled }}
-{{- $anyOn = or $anyOn $notifierDroppedOn $forwardQueueOn $leaveByUnreachableOn $archiveAlertOn $signupSpikeOn $missingNamesOn $bankHolidaysOn $archiveExpiryOn $healthOn $tokenExchangeOn $enricherBatchesOn $writerDownOn $ingestStreamsOn $outboxOn $writerHealthOn $poolTimeoutsOn $directWritesOn $feedMarkerOn }}
+{{- $anyOn = or $anyOn $notifierDroppedOn $forwardQueueOn $leaveByUnreachableOn $archiveAlertOn $signupSpikeOn $missingNamesOn $bankHolidaysOn $operatorNamesOn $archiveExpiryOn $healthOn $tokenExchangeOn $enricherBatchesOn $writerDownOn $ingestStreamsOn $outboxOn $writerHealthOn $poolTimeoutsOn $directWritesOn $feedMarkerOn }}
 {{- $archiveHealthOn := and .Values.archive.enabled (or ($rule.archiveStale).enabled ($rule.archiveBatchChurn).enabled) }}
 {{- $anyOn = or $anyOn $archiveHealthOn ($rule.retentionStepFailing).enabled ($rule.pinnedTrainsMissingData).enabled ($rule.irishHistoryForcedPrune).enabled }}
 {{- $darwinOn := and ($rule.darwinRelay).enabled .Values.darwinRelay.enabled }}
@@ -1981,6 +1982,31 @@ spec:
             summary: "bank holidays are stale or end within {{ .minDaysAhead }} days"
             description: "No good GOV.UK fetch in {{ .maxAgeHours }}h, or the latest known holiday is near. Past it, regular journeys mint on bank holidays."
             runbook_url: {{ printf "%s#distantsignalbankholidaysstale" $runbook | quote }}
+    {{- end }}
+    {{- end }}
+    {{- if $operatorNamesOn }}
+    {{- with $rule.operatorCodeUnnamed }}
+    - name: distant-signal.operator-names
+      rules:
+        {{- /*
+        The api's gauge distant_signal_operator_codes_unnamed{code} is
+        registered lazily: a series exists only while a timetable operator
+        code has no display name, refreshed every 30 minutes; its value is
+        the number of future schedule_services rows for that code.
+        */}}
+        - alert: DistantSignalOperatorCodeUnnamed
+          expr: |
+            max by (namespace, code) (distant_signal_operator_codes_unnamed{namespace="{{ $ns }}"}) > 0
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "timetable operator {{ "{{ $labels.code }}" }} has no display name"
+            description: "Timetable operator {{ "{{ $labels.code }}" }} has no display name. Add it to ds-api crates/api/reference-data/operator-names.csv."
+            runbook_url: {{ printf "%s#distantsignaloperatorcodeunnamed" $runbook | quote }}
     {{- end }}
     {{- end }}
     {{- if $archiveAlertOn }}
