@@ -60,7 +60,13 @@ spec:
         kube_job_status_failed series carries reason BackoffLimitExceeded,
         DeadlineExceeded or Evicted (1 for the one that applies), or an
         empty reason for any other (a podFailurePolicy FailJob), shown as
-        "Other".
+        "Other". A failed Job stops counting once its CronJob has had a
+        success that started after it: the Job lingers in the CronJob's
+        failed history (kept until the next failure) and would otherwise
+        alert for the whole recentJobWindow after a single transient failure
+        that the next run already recovered from (a container-runtime start
+        failure on 2026-11-30 alerted for 18 hours). Two consecutive failed
+        runs, or any failure with no later success, still alert.
         */}}
         - record: distant_signal:scheduled_job_failed:recent
           expr: |
@@ -68,6 +74,7 @@ spec:
             and on (namespace, job_name) (kube_job_failed{namespace="{{ $ns }}", condition="true"} == 1)
             and on (namespace, job_name) kube_job_owner{ {{- $owned -}} }
             and on (namespace, job_name) (time() - kube_job_status_start_time{namespace="{{ $ns }}"} < {{ $recent }})
+            unless on (namespace, job_name) ((kube_job_status_start_time{namespace="{{ $ns }}"} * on (namespace, job_name) group_left (cronjob) label_replace(kube_job_owner{namespace="{{ $ns }}", owner_kind="CronJob"}, "cronjob", "$1", "owner_name", "(.*)")) < on (namespace, cronjob) group_left () max by (namespace, cronjob) (kube_cronjob_status_last_successful_time{namespace="{{ $ns }}"}))
         - alert: DistantSignalScheduledJobFailed
           expr: |
             distant_signal:scheduled_job_failed:recent{namespace="{{ $ns }}"}
