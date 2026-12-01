@@ -132,6 +132,40 @@ tests:
               description: "2 in 1h did not match the known shape. A steady rate means the feed's schema changed."
               runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltrustenvelopeparsedrops
 
+  # trust-backlog-consumer drops of movements with no location: a trickle
+  # (see below) and a pod that has dropped nothing stay quiet; 5% of
+  # the movements fires once it has held for 30m.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_trust_backlog_consumer_timestamp_correction_total{namespace="distant-signal", pod="tbc", outcome="raw"}'
+        values: '0+350x150'
+      - series: 'distant_signal_trust_backlog_consumer_movement_no_location_dropped_total{namespace="distant-signal", pod="tbc"}'
+        values: '0x30 0+20x120'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: DistantSignalTrustBacklogNoLocationDrops
+        exp_alerts: []
+      - eval_time: 120m
+        alertname: DistantSignalTrustBacklogNoLocationDrops
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: trust-backlog-consumer is dropping movements with no location
+              description: "Over 0.01 of the movements handled in 1h had no STANOX and were dropped. A trickle is normal; a steady share means the feed changed."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltrustbacklognolocationdrops
+
+  # A trickle (60 an hour of 21k, under the floor and the ratio) stays quiet.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_trust_backlog_consumer_timestamp_correction_total{namespace="distant-signal", pod="tbc", outcome="raw"}'
+        values: '0+350x150'
+      - series: 'distant_signal_trust_backlog_consumer_movement_no_location_dropped_total{namespace="distant-signal", pod="tbc"}'
+        values: '0+1x150'
+    alert_rule_test:
+      - eval_time: 120m
+        alertname: DistantSignalTrustBacklogNoLocationDrops
+        exp_alerts: []
+
   # movement-relay: every XADD failing and nothing published, including a
   # relay that restarted into the failure (no published series at all).
   - interval: 1m

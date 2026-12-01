@@ -498,6 +498,22 @@ A consumer dropped TRUST envelopes whose body did not match the known shape
 no longer moving. See
 [envelope parse drops](https://github.com/Distant-Signal/ds-ingest/blob/main/docs/movement-events-deadletter.md#envelope-parse-drops).
 
+### DistantSignalTrustBacklogNoLocationDrops
+
+trust-backlog-consumer drops a movement that carries no STANOX at all
+(`trust_backlog_consumer_movement_no_location_dropped_total`): with no
+location there is nothing to store. A movement whose STANOX merely has no CRS
+is stored (`unmapped_stored_total`), so it does not count here. A few drops
+are expected, so this is a signal (warning), not a page: it fires when at
+least `trustBacklogNoLocation.minDropped` movements were dropped in the
+window and they were over `trustBacklogNoLocation.ratio` of those handled
+(drops plus `timestamp_correction_total`, which counts every stored
+movement), for 30m. A rising share means the upstream feed changed (a
+message type or field layout). Check the consumer's log, compare the share
+with `unmapped_stored_total`, and look at the raw TRUST messages for the
+missing `loc_stanox`. The counter first appears on its first drop. See
+[unmapped locations](https://github.com/Distant-Signal/ds-ingest/blob/main/docs/trust-backlog-consumer.md#unmapped-locations).
+
 ## enricher
 
 ### DistantSignalEnricherErrors
