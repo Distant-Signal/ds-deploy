@@ -2389,7 +2389,16 @@ kube-state-metrics': `BackoffLimitExceeded` (every retry failed),
 `DeadlineExceeded` (it ran, or sat Pending, past `activeDeadlineSeconds`),
 `Evicted`, or `Other`, which includes the pod failure policy failing it at
 once on exit 137 (OOM kill) or 3 (the run refused its input). Nothing is
-retried until the next scheduled run. Read the pods' logs
+retried until the next scheduled run. A failed Job stays in its CronJob's
+failed history (`failedJobsHistoryLimit`) until a later failure replaces it,
+so the alert ignores one the CronJob has since got past: once a run of the
+same CronJob that started after it has succeeded
+(`kube_cronjob_status_last_successful_time` later than the Job's start), it
+no longer counts, rather than alerting for the whole `recentJobWindow` after
+one transient failure (a container-runtime start failure on 2026-11-30
+alerted for 18 hours). A failure with no later success, and two consecutive
+failed runs, keep alerting. The history is left alone on purpose: shortening
+it would hide failures from `kubectl` as well. Read the pods' logs
 (`kubectl logs -n distant-signal job/<job_name>`); if the next run is far
 off, run one now with `kubectl create job --from=cronjob/<cronjob> <name>`.
 

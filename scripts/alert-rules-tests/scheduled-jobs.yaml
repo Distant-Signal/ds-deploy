@@ -66,6 +66,88 @@ tests:
               description: "The run gave up; the CronJob's next run tries again. Its pods' logs say why (an exit 137 is an OOM kill)."
               runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalscheduledjobfailed
 
+  # One failed run alerts, and stops once a later run of the same CronJob
+  # succeeds (its last successful time passes the failed Job's start): the
+  # failed Job stays in the CronJob's history, and used to alert for the whole
+  # 26h window. The earlier success (300) does not count; the one at 1200 does.
+  - interval: 1m
+    input_series:
+      - series: 'kube_job_status_start_time{namespace="distant-signal", job_name="distant-signal-api-maintenance-29890900"}'
+        values: '600x12'
+      - series: 'kube_job_owner{namespace="distant-signal", job_name="distant-signal-api-maintenance-29890900", owner_kind="CronJob", owner_name="distant-signal-api-maintenance", owner_is_controller="true"}'
+        values: '1x12'
+      - series: 'kube_job_failed{namespace="distant-signal", job_name="distant-signal-api-maintenance-29890900", condition="true"}'
+        values: '_x2 1x10'
+      - series: 'kube_job_status_failed{namespace="distant-signal", job_name="distant-signal-api-maintenance-29890900", reason="BackoffLimitExceeded"}'
+        values: '_x2 1x10'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="distant-signal", cronjob="distant-signal-api-maintenance"}'
+        values: '300x6 1200x6'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: DistantSignalScheduledJobFailed
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, job_name: distant-signal-api-maintenance-29890900, reason: BackoffLimitExceeded}
+            exp_annotations:
+              summary: scheduled Job distant-signal-api-maintenance-29890900 failed (BackoffLimitExceeded)
+              description: "The run gave up; the CronJob's next run tries again. Its pods' logs say why (an exit 137 is an OOM kill)."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalscheduledjobfailed
+      - eval_time: 9m
+        alertname: DistantSignalScheduledJobFailed
+        exp_alerts: []
+
+  # Two consecutive failed runs with no success since: both keep alerting,
+  # even though an older success exists. The next success clears both.
+  - interval: 1m
+    input_series:
+      - series: 'kube_job_status_start_time{namespace="distant-signal", job_name="distant-signal-api-maintenance-29890900"}'
+        values: '600x12'
+      - series: 'kube_job_owner{namespace="distant-signal", job_name="distant-signal-api-maintenance-29890900", owner_kind="CronJob", owner_name="distant-signal-api-maintenance", owner_is_controller="true"}'
+        values: '1x12'
+      - series: 'kube_job_failed{namespace="distant-signal", job_name="distant-signal-api-maintenance-29890900", condition="true"}'
+        values: '_x2 1x10'
+      - series: 'kube_job_status_failed{namespace="distant-signal", job_name="distant-signal-api-maintenance-29890900", reason="BackoffLimitExceeded"}'
+        values: '_x2 1x10'
+      - series: 'kube_job_status_start_time{namespace="distant-signal", job_name="distant-signal-api-maintenance-29890960"}'
+        values: '1200x12'
+      - series: 'kube_job_owner{namespace="distant-signal", job_name="distant-signal-api-maintenance-29890960", owner_kind="CronJob", owner_name="distant-signal-api-maintenance", owner_is_controller="true"}'
+        values: '1x12'
+      - series: 'kube_job_failed{namespace="distant-signal", job_name="distant-signal-api-maintenance-29890960", condition="true"}'
+        values: '_x2 1x10'
+      - series: 'kube_job_status_failed{namespace="distant-signal", job_name="distant-signal-api-maintenance-29890960", reason="BackoffLimitExceeded"}'
+        values: '_x2 1x10'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="distant-signal", cronjob="distant-signal-api-maintenance"}'
+        values: '300x8 2400x4'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: DistantSignalScheduledJobFailed
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, job_name: distant-signal-api-maintenance-29890900, reason: BackoffLimitExceeded}
+            exp_annotations:
+              summary: scheduled Job distant-signal-api-maintenance-29890900 failed (BackoffLimitExceeded)
+              description: "The run gave up; the CronJob's next run tries again. Its pods' logs say why (an exit 137 is an OOM kill)."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalscheduledjobfailed
+          - exp_labels: {severity: warning, namespace: distant-signal, job_name: distant-signal-api-maintenance-29890960, reason: BackoffLimitExceeded}
+            exp_annotations:
+              summary: scheduled Job distant-signal-api-maintenance-29890960 failed (BackoffLimitExceeded)
+              description: "The run gave up; the CronJob's next run tries again. Its pods' logs say why (an exit 137 is an OOM kill)."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalscheduledjobfailed
+      - eval_time: 7m
+        alertname: DistantSignalScheduledJobFailed
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, job_name: distant-signal-api-maintenance-29890900, reason: BackoffLimitExceeded}
+            exp_annotations:
+              summary: scheduled Job distant-signal-api-maintenance-29890900 failed (BackoffLimitExceeded)
+              description: "The run gave up; the CronJob's next run tries again. Its pods' logs say why (an exit 137 is an OOM kill)."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalscheduledjobfailed
+          - exp_labels: {severity: warning, namespace: distant-signal, job_name: distant-signal-api-maintenance-29890960, reason: BackoffLimitExceeded}
+            exp_annotations:
+              summary: scheduled Job distant-signal-api-maintenance-29890960 failed (BackoffLimitExceeded)
+              description: "The run gave up; the CronJob's next run tries again. Its pods' logs say why (an exit 137 is an OOM kill)."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalscheduledjobfailed
+      - eval_time: 10m
+        alertname: DistantSignalScheduledJobFailed
+        exp_alerts: []
+
   # The hourly api-maintenance last succeeded at 0. 1.5 x 3600s is 5400s
   # (90m); past it from 91m, plus 10m of `for`, it fires at 101m.
   - interval: 1m

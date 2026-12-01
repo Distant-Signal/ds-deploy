@@ -6714,6 +6714,7 @@ metrics:
     # started within `recentJobWindow` failed, with kube-state-metrics'
     # failure `reason` (BackoffLimitExceeded, DeadlineExceeded, Evicted, or
     # "Other": a podFailurePolicy FailJob among them).
+    # It stops counting once a later run of the same CronJob has succeeded.
     # DistantSignalScheduledJobOOMKilled: a container of a Job pod of this
     # release was OOMKilled within `recentJobWindow` (Helm hook Jobs
     # included).
