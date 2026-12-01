@@ -171,6 +171,10 @@ with aggregator.extraEnv, which replaces an entry of the same name.
             # aggregator.sampleFilterMode in values.yaml.
             - name: SAMPLE_FILTER_MODE
               value: {{ .Values.aggregator.sampleFilterMode | default "legacy" | quote }}
+            # Affected trains a board-inferred Reduced or Severe status
+            # needs -- see aggregator.minAffectedTrains in values.yaml.
+            - name: MIN_AFFECTED_TRAINS
+              value: {{ .Values.aggregator.minAffectedTrains | default 2 | quote }}
             - name: PROGRESS_STALL_SECS
               value: {{ .Values.aggregator.progressStallSecs | quote }}
             - name: RUST_LOG
