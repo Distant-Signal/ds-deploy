@@ -1449,10 +1449,10 @@ pollers:
     enabled: false
     image:
       repository: ghcr.io/distant-signal/images/poller-ldbws
-      tag: "build.46603178186-9acf23fe1e7b7bf5e23ef67983abd30fa5f23652"
+      tag: "build.46700648277-01225b478dcca906acb09e6238473d5d4dc155e7"
       # -- Content digest override. See api.image.digest's own comment below
       # for the full rationale; same shape here.
-      digest: "sha256:9b569ee55458d72e6dbec31329b6d9c4a2ba5068f5db8dca9c74e4a309ddf09f"
+      digest: "sha256:c1eadce172d8b9e59cfa91e0c3d85ec1bb8c89594401f0a9c316698ef8e7f4dc"
       # -- Source repository. See api.image.source.
       source: https://github.com/Distant-Signal/ds-pollers
       pullPolicy: IfNotPresent
