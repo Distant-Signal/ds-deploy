@@ -3063,14 +3063,20 @@ aggregator:
   # `legacy`, `shadow` or `touches`. `legacy` is the aggregator's behaviour
   # before the setting; see ds-workers' docs/sample-filter.md.
   sampleFilterMode: legacy
+  # -- How many affected trains a board-inferred Reduced or Severe status
+  # needs (MIN_AFFECTED_TRAINS): fewer is held back (counted in
+  # distant_signal_aggregator_single_train_reports_suppressed_total) and the
+  # line stays at its lower status. 1 turns the requirement off. See
+  # ds-workers' aggregator config.
+  minAffectedTrains: 2
   # -- /livez stall window (see workerHealth): one aggregation pass. The retention prunes (and cold-archive uploads when archive.enabled) run on their own task since SVC-06; if that task dies the process exits.
   progressStallSecs: 1800
   image:
     repository: ghcr.io/distant-signal/images/aggregator
-    tag: "build.46297006168-c6b12e1c5411c2530f897fa0fd68c2f4e41fdd31"
+    tag: "build.46561675468-2d18d15a0771baf9856028332ee567431d32c3fe"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:c4020369e3e5191a52627989032594c42a1bfa35330a7fe738aea2b8b201e0da"
+    digest: "sha256:82984347aae9e3b25769f9109534ab33be0a1979795677c9f83e570628350dcf"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-workers
     pullPolicy: IfNotPresent
@@ -3345,10 +3351,10 @@ notifier:
   progressStallSecs: 900
   image:
     repository: ghcr.io/distant-signal/images/notifier
-    tag: "build.46297006168-c6b12e1c5411c2530f897fa0fd68c2f4e41fdd31"
+    tag: "build.46561675468-2d18d15a0771baf9856028332ee567431d32c3fe"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:363c133cf4772610184d33235605ad6b1bd437eadede397984c89298960eb382"
+    digest: "sha256:a1a2d97ee11813cac9767f2cb0ff333a935a85d38258a4d7eca00682cdbda9d8"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-workers
     pullPolicy: IfNotPresent
@@ -3971,10 +3977,10 @@ enricher:
     type: Recreate
   image:
     repository: ghcr.io/distant-signal/images/enricher
-    tag: "build.46297006168-c6b12e1c5411c2530f897fa0fd68c2f4e41fdd31"
+    tag: "build.46561675468-2d18d15a0771baf9856028332ee567431d32c3fe"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:266767b1ef59a2a0a45d4cd84a01006b44b7c0d94dfd6f94897dbe1c7df733cb"
+    digest: "sha256:1c58dec5fad3648bdbd3f148a6845180862d52d08eac1aa2b13cd03e89023ef3"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-workers
     pullPolicy: IfNotPresent

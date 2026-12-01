@@ -2508,6 +2508,7 @@ write loop, pinned to `replicas: 1` with `strategy: Recreate`.
 | `aggregator.dailyStatsRetentionDays` | `300` | Days `line_status_daily_stats` (LDBWS-derived) rows are kept. Must stay under 365: the RDM Live Departure Board licence requires deleting received data within a year. |
 | `aggregator.halfHourlyStatsRetentionHours` | `840` | Hours `line_status_half_hourly_stats` rows are kept (35 days). |
 | `aggregator.sampleFilterMode` | `legacy` | Which samples the delay statistics keep (`SAMPLE_FILTER_MODE`): `legacy` (the behaviour before the setting), `shadow` or `touches`. See ds-workers' [docs/sample-filter.md](https://github.com/Distant-Signal/ds-workers/blob/main/docs/sample-filter.md). |
+| `aggregator.minAffectedTrains` | `2` | How many affected trains a board-inferred Reduced or Severe status needs (`MIN_AFFECTED_TRAINS`): fewer is held back (counted in `distant_signal_aggregator_single_train_reports_suppressed_total`) and the line stays at its lower status. `1` turns the requirement off. |
 | `aggregator.fullCoverageEnabledDefault` | `true` | See `api.fullCoverageEnabledDefault`; set both to the same value. |
 | `aggregator.fullCoverageWindow.mode` | `off` | Windowed full-coverage severity: `off`, `shadow` (record a verdict per line, change nothing) or `enforce` (also escalate the lines in `enforceLines`). |
 | `aggregator.fullCoverageWindow.enforceLines` | `""` | Lines `enforce` may change: comma list, or `*` for every full-coverage-enabled line. Empty enforces nothing. |
