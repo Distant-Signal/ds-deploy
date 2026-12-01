@@ -1630,7 +1630,7 @@ api:
     # -- The build tag (`build.<run id>-<commit>`), bumped with `digest` by
     # Renovate's ds-images group (renovate.json5). Empty means "use the
     # chart's appVersion".
-    tag: "build.46592360731-1736bcd870648b660497f995190c526f6d106cb6"
+    tag: "build.46595992841-f554f637e1db22cb1aedee788216798a0bfe42e0"
     # -- Exact content digest (sha256:<64 hex chars>) of the pinned build.
     # When set, `distant-signal.image` (templates/_helpers.tpl) renders
     # `<repository>@<digest>`, ignoring `tag`/`appVersion` entirely --
@@ -1643,7 +1643,7 @@ api:
     # (repo split spec §5.4): ds-images for the services, ds-core for
     # ds-migrate. To hold one service back, revert its tag and digest in a
     # PR. Empty falls back to tag/appVersion.
-    digest: "sha256:5aa9c01bcf545786ab143ebd4f29afb81326847a2c526c0217ad4b8758f339c3"
+    digest: "sha256:c584a6f36671531f14795ff31a754b809e4193d4ab6cc5067ac68fc99e99796f"
     # -- The repository this image is built from, as its
     # `org.opencontainers.image.source` label says: the api's
     # `/public/version` lists it (AGPL-3.0 §13), and release-order.py
@@ -2790,10 +2790,10 @@ ingestWriter:
   enabled: false
   image:
     repository: ghcr.io/distant-signal/images/ingest-writer
-    tag: "build.46556015004-d208f11e3919422de037923d5df9c2f0f1939d4d"
+    tag: "build.46594349698-19c0e502b427323d3a96fc256f8c0ee6a8f1e3db"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:11a53355693c354fbb14ee575cef132986992597fe50e3f1250cf9f34b9c88fc"
+    digest: "sha256:a76adb4bd9310be61fd6b86e159a90fe140e511f029222f287768cf3511fffdd"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -3080,10 +3080,10 @@ aggregator:
   progressStallSecs: 1800
   image:
     repository: ghcr.io/distant-signal/images/aggregator
-    tag: "build.46561675468-2d18d15a0771baf9856028332ee567431d32c3fe"
+    tag: "build.46592635520-538f6b5954df761510cd3daea8e2569fc6e8406b"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:82984347aae9e3b25769f9109534ab33be0a1979795677c9f83e570628350dcf"
+    digest: "sha256:50b77cbba28599bce4440005ac29d277c5bcf932805cd8230c240054d1ae57a4"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-workers
     pullPolicy: IfNotPresent
@@ -3358,10 +3358,10 @@ notifier:
   progressStallSecs: 900
   image:
     repository: ghcr.io/distant-signal/images/notifier
-    tag: "build.46561675468-2d18d15a0771baf9856028332ee567431d32c3fe"
+    tag: "build.46592635520-538f6b5954df761510cd3daea8e2569fc6e8406b"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:a1a2d97ee11813cac9767f2cb0ff333a935a85d38258a4d7eca00682cdbda9d8"
+    digest: "sha256:f469fa86bbb578a5c0dbb6c4d752df0e8b88a490b1fe10647bf981f5c941e7b9"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-workers
     pullPolicy: IfNotPresent
@@ -3984,10 +3984,10 @@ enricher:
     type: Recreate
   image:
     repository: ghcr.io/distant-signal/images/enricher
-    tag: "build.46561675468-2d18d15a0771baf9856028332ee567431d32c3fe"
+    tag: "build.46592635520-538f6b5954df761510cd3daea8e2569fc6e8406b"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:1c58dec5fad3648bdbd3f148a6845180862d52d08eac1aa2b13cd03e89023ef3"
+    digest: "sha256:757f2ec22e5f87aa07048e298f166f0ec65d455915dcdf2b97576dfdf90b4b3d"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-workers
     pullPolicy: IfNotPresent
@@ -4280,10 +4280,10 @@ enricher:
 trustConsumer:
   image:
     repository: ghcr.io/distant-signal/images/trust-consumer
-    tag: "build.46556015004-d208f11e3919422de037923d5df9c2f0f1939d4d"
+    tag: "build.46594349698-19c0e502b427323d3a96fc256f8c0ee6a8f1e3db"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:5f3bc1a1b34cf154b7904c2b4880b2a16b459e12104836c77c3f9413122016b6"
+    digest: "sha256:a48c1387e66be58d25f91c1df9e78e71db6fff3ffa181564249dcde54e67f7a4"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4431,10 +4431,10 @@ trustConsumer:
 fullCoverageConsumer:
   image:
     repository: ghcr.io/distant-signal/images/full-coverage-consumer
-    tag: "build.46556015004-d208f11e3919422de037923d5df9c2f0f1939d4d"
+    tag: "build.46594349698-19c0e502b427323d3a96fc256f8c0ee6a8f1e3db"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:624870923e525f681013bef40189422869df813294c58d0544442ddc599ddde7"
+    digest: "sha256:95ca0f1361c3bbffc99141494cf98459831b88ace1b9fc97e2075fd182359832"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4563,10 +4563,10 @@ fullCoverageConsumer:
 trustBacklogConsumer:
   image:
     repository: ghcr.io/distant-signal/images/trust-backlog-consumer
-    tag: "build.46556015004-d208f11e3919422de037923d5df9c2f0f1939d4d"
+    tag: "build.46594349698-19c0e502b427323d3a96fc256f8c0ee6a8f1e3db"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:fdb932e33e90779953da76d4ca2b8bd17be66f87f524a2476d04c0f0ceb4a9b8"
+    digest: "sha256:833e9985b4189752b796cef2e2e80e37e1a25b33afa67a9d76f311f46906caec"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4691,10 +4691,10 @@ movementRelay:
   enabled: true
   image:
     repository: ghcr.io/distant-signal/images/movement-relay
-    tag: "build.46556015004-d208f11e3919422de037923d5df9c2f0f1939d4d"
+    tag: "build.46594349698-19c0e502b427323d3a96fc256f8c0ee6a8f1e3db"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:aefb92f40bdccb380474bad2ba0ffe6fa1b52cfa50faf72983b9b1b6f99030f5"
+    digest: "sha256:7f1a5d014c879becad6c91da58d2f695561401d9183758e82fdcfba6402ac81f"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4821,9 +4821,9 @@ darwinRelay:
   enabled: false
   image:
     repository: ghcr.io/distant-signal/images/darwin-relay
-    tag: "build.46556015004-d208f11e3919422de037923d5df9c2f0f1939d4d"
+    tag: "build.46594349698-19c0e502b427323d3a96fc256f8c0ee6a8f1e3db"
     # -- Content digest override (see api.image.digest).
-    digest: "sha256:775008d1e2bc20bb36faed84f29d84689be840d5377e9ff805f62bf721b476be"
+    digest: "sha256:4ebb488ad96fe9a4f54556b52ccb9bf15600617281313ab835791931f6605efe"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
