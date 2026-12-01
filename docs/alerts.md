@@ -1372,6 +1372,16 @@ and [DistantSignalScheduledJobStale](#distantsignalscheduledjobstale) if
 runs stay failed past 1.5 schedule intervals; this alert is the slower
 one, on the table itself.
 
+## operator names
+
+### DistantSignalOperatorCodeUnnamed
+
+The api's gauge `distant_signal_operator_codes_unnamed{code}` has a series
+only while a timetable operator code has no display name, refreshed every 30
+minutes; its value is the code's future `schedule_services` rows. Add the
+code to ds-api's `crates/api/reference-data/operator-names.csv` and deploy
+the api; the series disappears at the next refresh.
+
 ## cold archive
 
 Details: [cold archive](https://github.com/Distant-Signal/ds-workers/blob/main/docs/cold-archive.md).

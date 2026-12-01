@@ -651,6 +651,10 @@ with api.extraEnv, which replaces an entry of the same name.
               value: {{ $weakPredictionOperators | quote }}
             - name: STATION_BOARD_WEAK_PREDICTION_CRS
               value: {{ $weakPredictionCrs | quote }}
+            - name: API_REJECT_NUMERIC_IDS
+              value: {{ .Values.api.rejectNumericIds | default false | quote }}
+            - name: TRIP_PLAN_STATION_GROUPS
+              value: {{ .Values.api.tripPlanStationGroups | default false | quote }}
             {{- /* Log out everywhere -- see api.logoutEverywhere in values.yaml.
                  The api refuses to start on an invalid SSO_END_SESSION_URL
                  and on the switch without one, so the URL is rendered only
