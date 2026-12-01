@@ -382,6 +382,7 @@ UNWIRED: Mapping[str, Mapping[str, str]] = {
     },
     "darwin-relay": {
         "DARWIN_STREAM_MAXLEN": no_value("darwinRelay"),
+        "HEARTBEAT_INTERVAL_SECS": no_value("darwinRelay"),
         "KAFKA_ALLOW_INSECURE_PROTOCOL": no_value("darwinRelay"),
         "KAFKA_COMMIT_DELAY_SECS": no_value("darwinRelay"),
     },
@@ -414,11 +415,13 @@ UNWIRED: Mapping[str, Mapping[str, str]] = {
         "OPENAI_SERVICE_ACCOUNT_ID": optional("enricher.llm.auth=openaiWif*"),
     },
     "full-coverage-consumer": {
+        "HEARTBEAT_INTERVAL_SECS": no_value("fullCoverageConsumer"),
         "LINES_DIR": LINES,
         "MOVEMENT_FEED_BACKEND": KAFKA_GONE,
         "POPULATION_INITIAL_WAIT_SECS": no_value("fullCoverageConsumer"),
     },
     "ingest-writer": {
+        "HEARTBEAT_INTERVAL_SECS": no_value("ingestWriter"),
         "INGEST_WRITER_CANARY_INTERVAL_SECS": no_value("ingestWriter"),
         "INGEST_WRITER_CHANGED_ROWS_ONLY": optional("ingestWriter.changedRowsOnly"),
         "INGEST_WRITER_CORPUS_CROSSWALK_INTERVAL_SECS": no_value("ingestWriter"),
@@ -432,7 +435,10 @@ UNWIRED: Mapping[str, Mapping[str, str]] = {
         "LINES_DIR": LINES,
         "SCHEDULE_MATCH_INTERVAL_SECS": "the api's variable, unwired as the api's is",
     },
-    "movement-relay": {"KAFKA_COMMIT_DELAY_SECS": no_value("movementRelay")},
+    "movement-relay": {
+        "HEARTBEAT_INTERVAL_SECS": no_value("movementRelay"),
+        "KAFKA_COMMIT_DELAY_SECS": no_value("movementRelay"),
+    },
     "notifier": {
         "DATABASE_MAX_CONNECTIONS": POOL,
         "WEBHOOK_SECRET_KEYS": optional("notifier.webhooks.secretKeys.existingSecret"),
@@ -461,10 +467,15 @@ UNWIRED: Mapping[str, Mapping[str, str]] = {
     },
     "schedule-reference": {"LINES_DIR": LINES},
     "trust-backlog-consumer": {
+        "HEARTBEAT_INTERVAL_SECS": no_value("trustBacklogConsumer"),
         "LINES_DIR": LINES,
         "STANOX_CRS_FILE": STANOX,
     },
-    "trust-consumer": {"MOVEMENT_FEED_BACKEND": KAFKA_GONE, "STANOX_CRS_FILE": STANOX},
+    "trust-consumer": {
+        "HEARTBEAT_INTERVAL_SECS": no_value("trustConsumer"),
+        "MOVEMENT_FEED_BACKEND": KAFKA_GONE,
+        "STANOX_CRS_FILE": STANOX,
+    },
 }
 
 # The Redis Service the chart names, where the code defaults to `redis`.
