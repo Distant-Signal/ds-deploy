@@ -2686,6 +2686,27 @@ spec:
             runbook_url: {{ printf "%s#distantsignalschedulebucketnonewobjectbykind" $runbook | quote }}
         {{- end }}
         {{- /*
+        A CIF timetable waiting in the bucket: the oldest object of kind cif
+        the reader has listed but not yet handled (downloaded, verified and
+        ingested). Normally seconds; the reader downloads the timetable
+        first, so a long wait means the per-poll cap or a read fault.
+        */}}
+        {{- if .cifBacklogEnabled }}
+        - alert: DistantSignalScheduleBucketCifBacklog
+          expr: |
+            max by (namespace) (distant_signal_schedule_feed_source_oldest_unhandled_age_seconds{namespace="{{ $ns }}", source="bucket", kind="cif"}) > {{ int .cifBacklogSeconds }}
+          for: {{ .cifBacklogFor }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "A CIF timetable has waited over {{ div (int .cifBacklogSeconds) 60 }} minutes in the bucket"
+            description: "The oldest unhandled timetable in the bucket is over {{ div (int .cifBacklogSeconds) 60 }} minutes old. Check schedule-ingest's logs for the per-poll cap warning."
+            runbook_url: {{ printf "%s#distantsignalschedulebucketcifbacklog" $runbook | quote }}
+        {{- end }}
+        {{- /*
         Transient Google token-exchange failures (workloadIdentity mode).
         ReadErrors excludes kind="auth" and AccessRevoked covers only the
         revoked class, so a failing exchange that is not revoked (timeout,

@@ -188,3 +188,35 @@ tests:
       - eval_time: 40m
         alertname: DistantSignalScheduleBucketTokenExchangeFailing
         exp_alerts: []
+
+  # CIF backlog: the oldest unhandled cif object is 31m old from t=5m, and
+  # fires after `for: 10m`. A kind other than cif never counts, and a
+  # backlog at the 1800s threshold is not over it.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_schedule_feed_source_oldest_unhandled_age_seconds{namespace="distant-signal", pod="sf", source="bucket", kind="cif"}'
+        values: '0x4 1860x30'
+      - series: 'distant_signal_schedule_feed_source_oldest_unhandled_age_seconds{namespace="distant-signal", pod="sf", source="bucket", kind="nlc"}'
+        values: '90000x40'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: DistantSignalScheduleBucketCifBacklog
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: DistantSignalScheduleBucketCifBacklog
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: A CIF timetable has waited over 30 minutes in the bucket
+              description: "The oldest unhandled timetable in the bucket is over 30 minutes old. Check schedule-ingest's logs for the per-poll cap warning."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalschedulebucketcifbacklog
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_schedule_feed_source_oldest_unhandled_age_seconds{namespace="distant-signal", pod="sf", source="bucket", kind="cif"}'
+        values: '1800x40'
+      - series: 'distant_signal_schedule_feed_source_oldest_unhandled_age_seconds{namespace="distant-signal", pod="sf", source="bucket", kind="nlc"}'
+        values: '90000x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DistantSignalScheduleBucketCifBacklog
+        exp_alerts: []

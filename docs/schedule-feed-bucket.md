@@ -142,6 +142,9 @@ The rest do not depend on SFTP:
 `DistantSignalScheduleBucketNoNewObjectByKind` (warning, per `kind`, after
 `scheduleBucket.noNewObjectByKindHours`, default 30, once that kind has
 been seen; off with `noNewObjectByKindEnabled`),
+`DistantSignalScheduleBucketCifBacklog` (warning, the oldest unhandled CIF
+object older than `scheduleBucket.cifBacklogSeconds`, default 1800, for
+`cifBacklogFor`; off with `cifBacklogEnabled`),
 `DistantSignalScheduleBucketTokenExchangeFailing` (warning, keyless mode's
 non-revoked token-exchange failures with no success in
 `tokenExchangeWindow`; off with `tokenExchangeEnabled`),

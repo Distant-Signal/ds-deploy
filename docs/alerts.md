@@ -1795,6 +1795,34 @@ other still arrives, which
 then the other bucket alerts. Metrics are in
 [schedule-feed-bucket.md](schedule-feed-bucket.md#per-kind-metrics).
 
+### DistantSignalScheduleBucketCifBacklog
+
+A CIF timetable has waited over 30 minutes in the bucket
+(`scheduleBucket.cifBacklogSeconds`, for 10 minutes): the oldest listed CIF
+object that schedule-ingest has not yet handled
+(`schedule_feed_source_oldest_unhandled_age_seconds{source="bucket",kind="cif"}`).
+The reader downloads the timetable zip first, with its own download slot, so
+the daily NLC objects cannot starve it; a wait this long means something else
+is stopping it. Check, in order:
+
+1. schedule-ingest's logs (`kubectl logs` the schedulefeed pod's `ingest`
+   container) for the per-poll cap WARN: the poll stopped at
+   `BUCKET_MAX_DOWNLOADS_PER_POLL` (`scheduleFeed.bucket.maxDownloadsPerPoll`)
+   with the timetable still unhandled.
+2. Bucket reads: list, get, verify or delete errors, see
+   [DistantSignalScheduleBucketReadErrors](#distantsignalschedulebucketreaderrors),
+   and whether the download cap is hit
+   ([DistantSignalScheduleBucketDownloadBudget](#distantsignalschedulebucketdownloadbudget)).
+3. The unhandled gauges per kind:
+   `schedule_feed_source_unhandled_objects{kind}` (how many objects wait) and
+   `schedule_feed_source_oldest_unhandled_age_seconds{kind}` (how long the
+   oldest has waited). A high count of another kind with `cif` waiting points
+   at the cap; every kind waiting points at reads or the pod.
+
+SFTP may still be delivering the same timetable:
+[DistantSignalScheduleReferencePublishStale](#distantsignalschedulereferencepublishstale)
+is authoritative for whether the timetable is current.
+
 ### DistantSignalScheduleBucketTokenExchangeFailing
 
 The reader's keyless (`workloadIdentity`) Google token exchange keeps failing

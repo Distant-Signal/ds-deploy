@@ -258,6 +258,7 @@ BUCKET_ALERTS = {
     "DistantSignalScheduleBucketAccessRevoked",
     "DistantSignalScheduleBucketNoNewObject",
     "DistantSignalScheduleBucketNoNewObjectByKind",
+    "DistantSignalScheduleBucketCifBacklog",
     "DistantSignalScheduleBucketReadErrors",
     "DistantSignalScheduleBucketUnexpectedObject",
     "DistantSignalScheduleBucketDownloadBudget",

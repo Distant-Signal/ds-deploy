@@ -5768,10 +5768,10 @@ scheduleFeed:
     progressStallSecs: 1800
     image:
       repository: ghcr.io/distant-signal/images/schedule-ingest
-      tag: "build.46188256105-f8ec960f2c013e1dd246440fe8e9a2d384f199bd"
+      tag: "build.46764905145-92a677bd54b64f263b188c394dc242da7a65d2d9"
       # -- Content digest override. See api.image.digest's own comment above
       # for the full rationale; same shape here.
-      digest: "sha256:cbbd63446bae56649c2d427aee9dc37c5787af6dbef90ce20bf897a33c54e305"
+      digest: "sha256:6eb9cc3918284116a7e4c0a0cd6c8d660ef7ec5b837139fb517a34fd604e33db"
       # -- Source repository. See api.image.source.
       source: https://github.com/Distant-Signal/ds-api
       pullPolicy: IfNotPresent
@@ -7842,6 +7842,15 @@ metrics:
       noNewObjectByKindEnabled: true
       noNewObjectByKindHours: 30
       noNewObjectByKindFor: 30m
+      # DistantSignalScheduleBucketCifBacklog: the oldest unhandled CIF
+      # timetable in the bucket has waited more than this many seconds
+      # (schedule_feed_source_oldest_unhandled_age_seconds{kind="cif"}), so
+      # a delivery is stuck behind the per-poll download cap or a read
+      # fault. The gauge exists from ds-api 92a677bd5 (the pinned
+      # schedule-ingest image): an older image has no series and stays quiet.
+      cifBacklogEnabled: true
+      cifBacklogSeconds: 1800
+      cifBacklogFor: 10m
       # DistantSignalScheduleBucketTokenExchangeFailing: transient
       # (non-revoked-class) Google token-exchange failures in the window
       # with no success in it. Keyless (workloadIdentity) only.
