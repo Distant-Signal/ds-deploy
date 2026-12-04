@@ -2026,6 +2026,14 @@ cycle runs out of budget first; compare `ldbws_stations_attempted_per_cycle`
 with `ldbws_stations_total`. Stations LDBWS rejects as an invalid CRS are
 excluded (see the next alert).
 
+The alert names the stalest station in its summary and a `crs` label, from
+`ldbws_stalest_station_info{crs}` (the one series at 1; it needs a
+poller-ldbws image that exports it, otherwise the alert fires without a
+station). If one or two stations stay stale with upstream 500s, it is the
+upstream feed: check `ldbws_station_failures_emitted_total{reason="upstream_error"}`
+(the `station_sample_failures` markers) and poller-ldbws's log for that CRS.
+It clears when LDBWS recovers; nothing to fix here.
+
 ### DistantSignalLdbwsInvalidCrs
 
 LDBWS answers "Invalid crs code supplied" for a sample station

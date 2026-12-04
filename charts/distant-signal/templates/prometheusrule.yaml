@@ -3101,9 +3101,28 @@ spec:
         {{- end }}
         {{- with $rule.ldbwsStalestStation }}
         {{- if $ldbwsOn }}
+        {{- /*
+        The stalest station's age, named by poller-ldbws's
+        ldbws_stalest_station_info{crs} (the one series at 1). An older
+        poller image has no such gauge: the age still records, with
+        crs="unknown", so the alert fires either way.
+        */}}
+        - record: distant_signal:ldbws_stalest_station:age_seconds
+          expr: |
+            max by (namespace, crs) (
+              distant_signal_ldbws_stalest_station_info{namespace="{{ $ns }}"} == 1
+            ) * on (namespace) group_left () (
+              max by (namespace) (distant_signal_ldbws_stalest_station_age_seconds{namespace="{{ $ns }}"})
+            )
+            or
+            label_replace(
+              max by (namespace) (distant_signal_ldbws_stalest_station_age_seconds{namespace="{{ $ns }}"})
+              unless on (namespace) (distant_signal_ldbws_stalest_station_info{namespace="{{ $ns }}"} == 1),
+              "crs", "unknown", "", ""
+            )
         - alert: DistantSignalLdbwsStationStale
           expr: |
-            max by (namespace) (distant_signal_ldbws_stalest_station_age_seconds{namespace="{{ $ns }}"}) > {{ .maxAgeSeconds }}
+            distant_signal:ldbws_stalest_station:age_seconds{namespace="{{ $ns }}"} > {{ .maxAgeSeconds }}
           for: {{ .for }}
           labels:
             severity: {{ .severity }}
@@ -3111,7 +3130,7 @@ spec:
             {{- toYaml . | nindent 12 }}
             {{- end }}
           annotations:
-            summary: "an LDBWS station not sampled for {{ "{{ $value | humanizeDuration }}" }}"
+            summary: "LDBWS {{ "{{ $labels.crs }}" }} not sampled for {{ "{{ $value | humanizeDuration }}" }}"
             description: "Over {{ .maxAgeSeconds }}s: the rotation no longer reaches every station, e.g. each cycle runs out of budget first."
             runbook_url: {{ printf "%s#distantsignalldbwsstationstale" $runbook | quote }}
         {{- end }}
