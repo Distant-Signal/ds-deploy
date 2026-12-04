@@ -1,0 +1,67 @@
+# promtool unit tests for DistantSignalLdbwsStationStale (see
+# recorded-alerts.yaml's header for how rules.yaml is rendered): over 900s
+# for 15m. The alert names the stalest station from
+# ldbws_stalest_station_info{crs} when poller-ldbws exports it, and still
+# fires, with crs "unknown", when the gauge is absent (an older poller image).
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  # PUL is the one flagged series at 1; HRH was flagged earlier and is 0.
+  # The age passes 900s at 15m (it counts up from 0 at 1s a second), and
+  # the alert has been pending for 15m by 30m.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_ldbws_stalest_station_age_seconds{namespace="distant-signal", pod="l"}'
+        values: '0+60x60'
+      - series: 'distant_signal_ldbws_stalest_station_info{namespace="distant-signal", pod="l", crs="PUL"}'
+        values: '1x60'
+      - series: 'distant_signal_ldbws_stalest_station_info{namespace="distant-signal", pod="l", crs="HRH"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DistantSignalLdbwsStationStale
+        exp_alerts: []
+      - eval_time: 31m
+        alertname: DistantSignalLdbwsStationStale
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, crs: PUL}
+            exp_annotations:
+              summary: LDBWS PUL not sampled for 31m 0s
+              description: "Over 900s: the rotation no longer reaches every station, e.g. each cycle runs out of budget first."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalldbwsstationstale
+
+  # No info gauge at all: still fires, with crs unknown.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_ldbws_stalest_station_age_seconds{namespace="distant-signal", pod="l"}'
+        values: '0+60x60'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DistantSignalLdbwsStationStale
+        exp_alerts: []
+      - eval_time: 31m
+        alertname: DistantSignalLdbwsStationStale
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, crs: unknown}
+            exp_annotations:
+              summary: LDBWS unknown not sampled for 31m 0s
+              description: "Over 900s: the rotation no longer reaches every station, e.g. each cycle runs out of budget first."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalldbwsstationstale
+
+  # Info series all at 0 (flagged earlier, recovered) while the age is
+  # still over the limit: fires as unknown rather than not at all.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_ldbws_stalest_station_age_seconds{namespace="distant-signal", pod="l"}'
+        values: '0+60x60'
+      - series: 'distant_signal_ldbws_stalest_station_info{namespace="distant-signal", pod="l", crs="HRH"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 31m
+        alertname: DistantSignalLdbwsStationStale
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, crs: unknown}
+            exp_annotations:
+              summary: LDBWS unknown not sampled for 31m 0s
+              description: "Over 900s: the rotation no longer reaches every station, e.g. each cycle runs out of budget first."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalldbwsstationstale
