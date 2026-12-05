@@ -552,6 +552,12 @@ with api.extraEnv, which replaces an entry of the same name.
               value: {{ .Values.api.tripPlanMaxWaypoints | quote }}
             - name: TRIP_PLAN_ROAD_WATER_CHANGE_MINUTES
               value: {{ .Values.api.tripPlanRoadWaterChangeMinutes | quote }}
+            # Omitted when null, which leaves the api's own default (8) in
+            # place -- see api.tripPlanDefaultMaxChanges in values.yaml.
+            {{- if not (kindIs "invalid" .Values.api.tripPlanDefaultMaxChanges) }}
+            - name: TRIP_PLAN_DEFAULT_MAX_CHANGES
+              value: {{ .Values.api.tripPlanDefaultMaxChanges | quote }}
+            {{- end }}
             # Transit networks in /Trips/plan (DS-164): empty by default,
             # so the graph and every response are as before. See
             # api.tripPlanTransitNetworks in values.yaml.
