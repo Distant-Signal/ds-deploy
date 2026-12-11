@@ -7051,6 +7051,17 @@ metrics:
     # and platforms and associations are going stale. Darwin sends messages
     # every few seconds all day.
     #
+    # DistantSignalDarwinFeedSilent: the same age (or no gauge) over
+    # `seconds` for `for`, only within UTC hours [startHourUtc, endHourUtc),
+    # and labelled by `labels` (ntfy_priority "4"). Runs alongside
+    # the Stale warning, which stays quiet in stale.quietHoursUtc.
+    #
+    # DistantSignalDarwinCoverageLow: the services rows relayed over `window`
+    # (distant_signal_darwin_relay_rows_total{kind="services"}) are under
+    # `ratio` of the same window a day earlier, within UTC hours
+    # [startHourUtc, endHourUtc). A volume proxy, not a per-service-date
+    # count; weekends and bank holidays run lighter.
+    #
     # DistantSignalDarwinConsumerLagHigh: the relay is more than
     # maxMessages behind the topic's newest message on some partition
     # (distant_signal_darwin_relay_consumer_lag, from librdkafka every
@@ -7075,6 +7086,40 @@ metrics:
         maxAgeSeconds: 600
         for: 10m
         severity: warning
+        # UTC hours [start, end) in which it never fires: the feed's normal
+        # nightly gap (about 02:08-02:48Z, age peaking near 2300 s). Set
+        # start and end equal to disable the quiet window.
+        quietHoursUtc:
+          start: 2
+          end: 3
+      silent:
+        enabled: true
+        seconds: 900
+        for: 5m
+        severity: warning
+        # Extra labels of this alert only. alert-bringer honours a per-rule
+        # ntfy_priority label (1-5; warnings default to 3), so "4" raises
+        # this one without leaving the in-cluster route. Louder, still in
+        # principle: ntfy_priority: "5". The alternative is
+        # `notify: external` (the external ntfy route, which Alertmanager
+        # reserves for conditions that could stop alert-bringer delivering:
+        # an exception needing the cluster owner's agreement). Switching is
+        # this one value; {} keeps a plain warning.
+        labels:
+          ntfy_priority: "4"
+        # UTC hours [start, end). In BST this is 06:00-23:00 local; a fixed
+        # 5-22 is the safe compromise, clear of the 02:00-03:00Z gap.
+        startHourUtc: 5
+        endHourUtc: 22
+      coverage:
+        enabled: true
+        window: 12h
+        ratio: 0.7
+        for: 15m
+        severity: warning
+        labels: {}
+        startHourUtc: 12
+        endHourUtc: 22
       consumerLag:
         maxMessages: 50000
         for: 15m

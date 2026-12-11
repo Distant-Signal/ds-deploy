@@ -1,0 +1,131 @@
+# promtool unit tests for the darwin-relay alerts' hour gates (DS-911; see
+# recorded-alerts.yaml's header for how rules.yaml is rendered). Time starts
+# at the epoch, so eval_time 5h is 05:00 UTC. A 5m step keeps the day-long
+# runs cheap; the minute-step tests are in darwin-relay.yaml.
+rule_files: [rules.yaml]
+evaluation_interval: 5m
+tests:
+  # The feed dies at 02:30 (message time stays 9000 s). Stale ignores
+  # 02:00-02:59 and fires 10m after 03:00. Silent is gated to 05:00-22:00
+  # UTC: nothing at 03:30 or 04:55, firing 5m after 05:00, and clear again
+  # at 22:00.
+  - interval: 5m
+    input_series:
+      - series: 'distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="distant-signal", pod="d"}'
+        values: '0+300x30 9000x290'
+    alert_rule_test:
+      - eval_time: 2h45m
+        alertname: DistantSignalDarwinPushPortStale
+        exp_alerts: []
+      - eval_time: 2h55m
+        alertname: DistantSignalDarwinPushPortStale
+        exp_alerts: []
+      - eval_time: 3h5m
+        alertname: DistantSignalDarwinPushPortStale
+        exp_alerts: []
+      - eval_time: 3h15m
+        alertname: DistantSignalDarwinPushPortStale
+        exp_alerts: 
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: No new Darwin Push Port message for over 600s
+              description: "No relayed Darwin message newer than 600s, or no relay: Push Port platforms and associations are going stale."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwinpushportstale
+      - eval_time: 3h30m
+        alertname: DistantSignalDarwinFeedSilent
+        exp_alerts: []
+      - eval_time: 4h55m
+        alertname: DistantSignalDarwinFeedSilent
+        exp_alerts: []
+      - eval_time: 5h
+        alertname: DistantSignalDarwinFeedSilent
+        exp_alerts: []
+      - eval_time: 5h10m
+        alertname: DistantSignalDarwinFeedSilent
+        exp_alerts: 
+          - exp_labels: {severity: warning, namespace: distant-signal, ntfy_priority: "4"}
+            exp_annotations:
+              summary: No Darwin Push Port message for over 900s
+              description: "The feed is silent in service hours (5:00-22:00 UTC): live platforms and associations are stale and cannot be refilled."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwinfeedsilent
+      - eval_time: 21h30m
+        alertname: DistantSignalDarwinFeedSilent
+        exp_alerts: 
+          - exp_labels: {severity: warning, namespace: distant-signal, ntfy_priority: "4"}
+            exp_annotations:
+              summary: No Darwin Push Port message for over 900s
+              description: "The feed is silent in service hours (5:00-22:00 UTC): live platforms and associations are stale and cannot be refilled."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwinfeedsilent
+      - eval_time: 22h
+        alertname: DistantSignalDarwinFeedSilent
+        exp_alerts: []
+
+  # A feed that dies at 06:00 (message time 21600): older than 900 s from
+  # 06:20, firing 5m later; not at 06:15.
+  - interval: 5m
+    input_series:
+      - series: 'distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="distant-signal", pod="d"}'
+        values: '0+300x72 21600x120'
+    alert_rule_test:
+      - eval_time: 6h15m
+        alertname: DistantSignalDarwinFeedSilent
+        exp_alerts: []
+      - eval_time: 6h30m
+        alertname: DistantSignalDarwinFeedSilent
+        exp_alerts: 
+          - exp_labels: {severity: warning, namespace: distant-signal, ntfy_priority: "4"}
+            exp_annotations:
+              summary: No Darwin Push Port message for over 900s
+              description: "The feed is silent in service hours (5:00-22:00 UTC): live platforms and associations are stale and cannot be refilled."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwinfeedsilent
+
+  # No gauge at all (no relay): absent() fires Silent in service hours only.
+  - interval: 5m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: DistantSignalDarwinFeedSilent
+        exp_alerts: []
+      - eval_time: 6h
+        alertname: DistantSignalDarwinFeedSilent
+        exp_alerts: 
+          - exp_labels: {severity: warning, namespace: distant-signal, ntfy_priority: "4"}
+            exp_annotations:
+              summary: No Darwin Push Port message for over 900s
+              description: "The feed is silent in service hours (5:00-22:00 UTC): live platforms and associations are stale and cannot be refilled."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwinfeedsilent
+
+  # Services rows: 100 a minute on day one, 50 a minute on day two (ratio
+  # 0.5). Gated to 12:00-22:00 UTC: nothing at 11:55 on day two or until
+  # 15m after 12:00 (36h on the clock). Other kinds do not count.
+  - interval: 5m
+    input_series:
+      - series: 'distant_signal_darwin_relay_rows_total{namespace="distant-signal", pod="d", kind="services"}'
+        values: '0+500x287 143750+250x300'
+      - series: 'distant_signal_darwin_relay_rows_total{namespace="distant-signal", pod="d", kind="associations"}'
+        values: '0x600'
+    alert_rule_test:
+      - eval_time: 35h55m
+        alertname: DistantSignalDarwinCoverageLow
+        exp_alerts: []
+      - eval_time: 36h10m
+        alertname: DistantSignalDarwinCoverageLow
+        exp_alerts: []
+      - eval_time: 36h20m
+        alertname: DistantSignalDarwinCoverageLow
+        exp_alerts: 
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Darwin services relayed in 12h are under 70% of yesterday's
+              description: "Fewer Darwin schedule rows than the same 12h yesterday: the feed may have gapped, so platforms and associations are partial."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwincoveragelow
+
+  # The same volume both days: never fires.
+  - interval: 5m
+    input_series:
+      - series: 'distant_signal_darwin_relay_rows_total{namespace="distant-signal", pod="d", kind="services"}'
+        values: '0+500x600'
+    alert_rule_test:
+      - eval_time: 38h
+        alertname: DistantSignalDarwinCoverageLow
+        exp_alerts: []

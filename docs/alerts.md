@@ -2279,6 +2279,68 @@ going stale; the api keeps serving the last rows it has.
    assignment, so the broker is unreachable (egress, `brokerPorts`) or the
    group is wrong.
 
+A feed that stops in the normal overnight gap does not fire this alert:
+`darwinRelay.stale.quietHoursUtc` (02:00-03:00 UTC, set `start` and `end`
+equal to turn the window off) holds it back, because Darwin delivers
+nothing for about 40 minutes from about 02:08Z every night (the age peaks
+near 2300 s). Outside service hours the stall is still reported here, at
+warning; in service hours
+[DistantSignalDarwinFeedSilent](#distantsignaldarwinfeedsilent) pages.
+
+### DistantSignalDarwinFeedSilent
+
+No Darwin message newer than `darwinRelay.silent.seconds` (15 min), or no
+relay at all, for 5 min, within `startHourUtc`-`endHourUtc` (05:00-22:00
+UTC). It is a warning labelled `ntfy_priority: "4"` (`silent.labels`):
+alert-bringer honours a per-rule `ntfy_priority` label (1-5; warnings
+default to 3, critical 4), so it arrives above the nightly-noise priority.
+It stays a warning so a critical does not inhibit its own alertname's
+warning. Louder and still in the routing principle: `ntfy_priority: "5"`.
+The alternative is `notify: external` (Alertmanager's `notify="external"`
+route to the external ntfy receiver, which pages), but that route is
+reserved for conditions that could stop alert-bringer itself delivering, so
+using it is an exception that needs the cluster owner's agreement. Either
+is one line of `silent.labels`. The hours are UTC: in BST the window is
+06:00-23:00 local, and a fixed 5-22 is the safe compromise clear of the
+02:00-03:00Z gap. The 5 Dec 2026 stall (02:08Z to about 10:55Z) is what
+this catches.
+
+1. `kubectl logs deploy/distant-signal-darwin-relay` and
+   `distant_signal_darwin_relay_consumer_lag`: a lag that is flat or zero
+   with no messages means the topic is quiet (an upstream outage); a lag
+   that keeps growing means the relay is wedged.
+2. Check whether the Rail Data Marketplace or its Kafka provider reported
+   an incident. A silent topic is theirs to fix.
+3. Do not restart the relay unless it is wedged (lag growing, or readiness
+   false): a restart of a healthy consumer fixes nothing.
+4. The gap cannot be refilled in-system: Darwin's Push Port is a live
+   stream, and the messages delivered while the feed was down are not
+   replayed. Platforms and associations catch up as new messages arrive
+   and the timetable fills the rest.
+
+### DistantSignalDarwinCoverageLow
+
+The services rows the relay published over the last `darwinRelay.coverage.window`
+(12h, `distant_signal_darwin_relay_rows_total{kind="services"}`) are under
+`ratio` (0.7) of the same window a day earlier, between 12:00 and 22:00 UTC,
+for 15 min. A warning, not paged (`coverage.labels` adds labels if wanted). It is a volume proxy for a feed that gapped for hours, and it
+is a limitation: the counter counts rows relayed, not distinct service
+dates, so a quiet Sunday after a busy Saturday, a bank holiday or a relay
+restart can lower it. The smallest better signal is a gauge from the
+aggregator or ingest-writer, `distant_signal_darwin_services{ssd}` (the
+count of services stored per service date), compared by date; that is a
+service change, not a chart one. It has no data until the series is 24 h
+old, and then stays silent rather than firing.
+
+1. Compare with
+   [DistantSignalDarwinFeedSilent](#distantsignaldarwinfeedsilent): a
+   long gap earlier in the window explains it.
+2. `rate(distant_signal_darwin_relay_rows_total{kind="services"}[5m])` now
+   against the same time yesterday; if the rate is back to normal the
+   window will recover on its own.
+3. Do not restart the relay unless it is wedged; the gap cannot be refilled
+   in-system.
+
 ### DistantSignalDarwinConsumerLagHigh
 
 darwin-relay is over `darwinRelay.consumerLag.maxMessages` messages behind

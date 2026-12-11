@@ -1744,8 +1744,15 @@ spec:
         {{- with $rule.darwinRelay.stale }}
         - alert: DistantSignalDarwinPushPortStale
           expr: |
+            {{- $q := .quietHoursUtc | default dict }}
+            {{- if lt (int ($q.start | default 0)) (int ($q.end | default 0)) }}
+            ((time() - max by (namespace) (distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="{{ $ns }}"})) > {{ .maxAgeSeconds }}
+            or absent(distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="{{ $ns }}"}))
+            and on() (hour() < {{ int $q.start }} or hour() >= {{ int $q.end }})
+            {{- else }}
             (time() - max by (namespace) (distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="{{ $ns }}"})) > {{ .maxAgeSeconds }}
             or absent(distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="{{ $ns }}"})
+            {{- end }}
           for: {{ .for }}
           labels:
             severity: {{ .severity }}
@@ -1756,6 +1763,61 @@ spec:
             summary: "No new Darwin Push Port message for over {{ .maxAgeSeconds }}s"
             description: "No relayed Darwin message newer than {{ .maxAgeSeconds }}s, or no relay: Push Port platforms and associations are going stale."
             runbook_url: {{ printf "%s#distantsignaldarwinpushportstale" $runbook | quote }}
+        {{- end }}
+        {{- with $rule.darwinRelay.silent }}
+        {{- if .enabled }}
+        {{- /*
+        Raised (default label ntfy_priority "4"; see values) when the feed is silent in service
+        hours, the one window where a stall is not the normal overnight gap.
+        Hours are UTC (hour()), so in BST the window runs 06:00-23:00 local.
+        */}}
+        - alert: DistantSignalDarwinFeedSilent
+          expr: |
+            ((time() - max by (namespace) (distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="{{ $ns }}"})) > {{ .seconds }}
+            or absent(distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="{{ $ns }}"}))
+            and on() (hour() >= {{ int .startHourUtc }} and hour() < {{ int .endHourUtc }})
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+            {{- with .labels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "No Darwin Push Port message for over {{ .seconds }}s"
+            description: "The feed is silent in service hours ({{ int .startHourUtc }}:00-{{ int .endHourUtc }}:00 UTC): live platforms and associations are stale and cannot be refilled."
+            runbook_url: {{ printf "%s#distantsignaldarwinfeedsilent" $runbook | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with $rule.darwinRelay.coverage }}
+        {{- if .enabled }}
+        {{- /*
+        Compares the services rows relayed over the last window with the
+        same window a day earlier, in the afternoon and evening only (the
+        window then spans the morning: the 02:00-03:00 gap is in both).
+        A coarse volume proxy: no per-service-date count exists.
+        */}}
+        - alert: DistantSignalDarwinCoverageLow
+          expr: |
+            sum(increase(distant_signal_darwin_relay_rows_total{namespace="{{ $ns }}", kind="services"}[{{ .window }}]))
+            < {{ .ratio }} * sum(increase(distant_signal_darwin_relay_rows_total{namespace="{{ $ns }}", kind="services"}[{{ .window }}] offset 1d))
+            and on() (hour() >= {{ int .startHourUtc }} and hour() < {{ int .endHourUtc }})
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+            {{- with .labels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "Darwin services relayed in {{ .window }} are under {{ addf (mulf .ratio 100) 0.5 | floor | int }}% of yesterday's"
+            description: "Fewer Darwin schedule rows than the same {{ .window }} yesterday: the feed may have gapped, so platforms and associations are partial."
+            runbook_url: {{ printf "%s#distantsignaldarwincoveragelow" $runbook | quote }}
+        {{- end }}
         {{- end }}
         {{- with $rule.darwinRelay.consumerLag }}
         - alert: DistantSignalDarwinConsumerLagHigh
