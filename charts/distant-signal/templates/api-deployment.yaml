@@ -657,6 +657,30 @@ with api.extraEnv, which replaces an entry of the same name.
               value: {{ $weakPredictionOperators | quote }}
             - name: STATION_BOARD_WEAK_PREDICTION_CRS
               value: {{ $weakPredictionCrs | quote }}
+            {{- /* The board's stale-feed note and Darwin turnaround -- see
+                 api.stationBoard in values.yaml. The note flag and the
+                 turnaround mode are always rendered; the three tuning
+                 values only when set (null leaves the api's default). */}}
+            {{- $darwinTurnaround := dig "darwinTurnaround" "off" $stationBoard | toString }}
+            {{- if not (has $darwinTurnaround (list "off" "shadow" "on")) }}
+            {{- fail (printf "api.stationBoard.darwinTurnaround is %q: it must be off, shadow or on." $darwinTurnaround) }}
+            {{- end }}
+            - name: STATION_BOARD_LIVE_STALE_NOTE
+              value: {{ dig "liveStaleNote" false $stationBoard | quote }}
+            {{- if not (kindIs "invalid" (dig "liveStaleSecs" nil $stationBoard)) }}
+            - name: STATION_BOARD_LIVE_STALE_SECS
+              value: {{ $stationBoard.liveStaleSecs | quote }}
+            {{- end }}
+            {{- if not (kindIs "invalid" (dig "liveQuietWindow" nil $stationBoard)) }}
+            - name: STATION_BOARD_LIVE_QUIET_WINDOW
+              value: {{ $stationBoard.liveQuietWindow | quote }}
+            {{- end }}
+            {{- if not (kindIs "invalid" (dig "liveQuietStaleSecs" nil $stationBoard)) }}
+            - name: STATION_BOARD_LIVE_QUIET_STALE_SECS
+              value: {{ $stationBoard.liveQuietStaleSecs | quote }}
+            {{- end }}
+            - name: STATION_BOARD_DARWIN_TURNAROUND
+              value: {{ $darwinTurnaround | quote }}
             - name: API_REJECT_NUMERIC_IDS
               value: {{ .Values.api.rejectNumericIds | default false | quote }}
             - name: TRIP_PLAN_STATION_GROUPS

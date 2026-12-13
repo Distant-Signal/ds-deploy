@@ -1630,7 +1630,7 @@ api:
     # -- The build tag (`build.<run id>-<commit>`), bumped with `digest` by
     # Renovate's ds-images group (renovate.json5). Empty means "use the
     # chart's appVersion".
-    tag: "build.47406327064-5231dca19a8894a40519770fb4d580c6b76abd79"
+    tag: "build.49044656034-4fb353e7ed15b386421e927ddd0c9abcc160f835"
     # -- Exact content digest (sha256:<64 hex chars>) of the pinned build.
     # When set, `distant-signal.image` (templates/_helpers.tpl) renders
     # `<repository>@<digest>`, ignoring `tag`/`appVersion` entirely --
@@ -1643,7 +1643,7 @@ api:
     # (repo split spec §5.4): ds-images for the services, ds-core for
     # ds-migrate. To hold one service back, revert its tag and digest in a
     # PR. Empty falls back to tag/appVersion.
-    digest: "sha256:f0ba47b1fdb5ab072796719ccc1e12ca50fe3844bc3a2623907d962a1fe30e95"
+    digest: "sha256:dbf784e358b7dff67cbf5874611618bf76b88d2837224a479a90d5648dbb6211"
     # -- The repository this image is built from, as its
     # `org.opencontainers.image.source` label says: the api's
     # `/public/version` lists it (AGPL-3.0 §13), and release-order.py
@@ -2213,6 +2213,29 @@ api:
     # three-letter station codes. The default is the api's own; set and
     # blank means none.
     weakPredictionCrs: "EUS,KGX,MYB,PAD,STP,VIC"
+    # -- The board's stale-feed note (STATION_BOARD_LIVE_STALE_NOTE): on, the
+    # board answers `liveDataAvailable` and `liveDataAsOf` from the newest
+    # Darwin message, so the website can say the live data is stale instead
+    # of showing booked rows with no explanation. Off by default: the fields
+    # still say live data is available.
+    liveStaleNote: false
+    # -- Seconds without a Darwin message after which the note says the live
+    # data is stale (STATION_BOARD_LIVE_STALE_SECS). null leaves the env
+    # unset, so the api's own default applies (900).
+    liveStaleSecs: null
+    # -- The UTC window of the nightly Darwin quiet period, as `HH:MM-HH:MM`
+    # (STATION_BOARD_LIVE_QUIET_WINDOW). null leaves the env unset, so the
+    # api's own default applies (02:00-03:00).
+    liveQuietWindow: null
+    # -- Seconds without a message that count as stale inside the quiet
+    # window (STATION_BOARD_LIVE_QUIET_STALE_SECS). null leaves the env
+    # unset, so the api's own default applies (5400).
+    liveQuietStaleSecs: null
+    # -- The Darwin turnaround prediction for the board
+    # (STATION_BOARD_DARWIN_TURNAROUND): `off`, `shadow` or `on`. Off by
+    # default (quote it: unquoted off is a YAML boolean); the chart fails to
+    # render any other value.
+    darwinTurnaround: "off"
   # -- Refuse numeric ids (API_REJECT_NUMERIC_IDS): stage 3 of opaque ids.
   # On, the api answers 400 to a numeric id in a path, a body or the
   # `before` query. MUST stay false until 2026-12-21 and until DS-MCP has

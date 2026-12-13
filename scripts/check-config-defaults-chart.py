@@ -353,6 +353,11 @@ UNWIRED: Mapping[str, Mapping[str, str]] = {
         "SCHEDULE_MATCH_INTERVAL_SECS": "unwired on purpose (its doc in config.rs)",
         "SESSION_RECENT_LOGIN_MINUTES": no_value("api"),
         "SSO_END_SESSION_URL": optional("api.logoutEverywhere.endSessionUrl"),
+        "STATION_BOARD_LIVE_QUIET_STALE_SECS": optional(
+            "api.stationBoard.liveQuietStaleSecs"
+        ),
+        "STATION_BOARD_LIVE_QUIET_WINDOW": optional("api.stationBoard.liveQuietWindow"),
+        "STATION_BOARD_LIVE_STALE_SECS": optional("api.stationBoard.liveStaleSecs"),
         "TRIP_PLAN_DEFAULT_MAX_CHANGES": optional("api.tripPlanDefaultMaxChanges"),
         "WEBHOOK_SECRET_KEYS": optional("api.webhooks.secretKeys.existingSecret"),
         # Test credentials (ds-api's docs/test-auth.md): off by default, so
