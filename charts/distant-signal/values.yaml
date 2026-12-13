@@ -6387,10 +6387,10 @@ railMcp:
 frontend:
   image:
     repository: ghcr.io/distant-signal/images/frontend
-    tag: "build.47352022077-64dee358e5b3cc4074fc0f95356ccce5df01d982"
+    tag: "build.49175924217-d2dea2b05454c51698c1354b950a5f83d5b82694"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:1fa4ad7a044b1f26683dfbaaf7785f95f59626a42250876b5f4d2cb1bed87a08"
+    digest: "sha256:23a199cf0d0468ffeab633f79a274d077f48e3b604784a72458e35294285e2be"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/distant-signal
     pullPolicy: IfNotPresent
