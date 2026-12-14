@@ -2355,6 +2355,38 @@ With `darwinRelay.kafka.autoOffsetReset: earliest` (the default) the same
 holds after a cold start, which replays the topic's whole retention: see
 [DistantSignalDarwinOffsetReset](#distantsignaldarwinoffsetreset).
 
+### DistantSignalDarwinRelayStalled
+
+darwin-relay's stall watchdog (DS-911) has an open stall episode
+(`distant_signal_darwin_relay_stalled == 1`) for `darwinRelay.stalled.for`
+(5m): no Push Port record of any kind, heartbeats included, for
+`darwinRelay.stallWatchdog.minutes` (20), or `quietMinutes` (90) inside the
+02:00-03:00 UTC nightly gap. The alert is inert while
+`darwinRelay.stallWatchdog.mode` is `off` (the gauge stays 0). Lag stays 0
+and `/livez` passes in this state, so this is the only signal. Two causes look
+alike from the relay: RDM stopped producing, or the librdkafka consumer
+wedged.
+
+1. Find the relay's `darwin-relay: STALLED` WARN line: the silence, the last
+   record's time, and librdkafka's last statistics (group and join state,
+   assignment size, per-partition fetch state and offsets).
+2. In `observe` mode nothing is changed: check the RDM portal for the feed's
+   status ([DistantSignalDarwinFeedSilent](#distantsignaldarwinfeedsilent)
+   fires alongside in service hours). When records resume alone,
+   `stall_recovered_total{action="observe"}` rises: upstream resumed.
+3. To test the client, set `darwinRelay.stallWatchdog.mode: rebuild`: it
+   recreates the consumer (at most once per `rebuildMinIntervalMinutes`),
+   resuming from the committed offset, never `earliest`. Then
+   `stall_recovered_total{action="rebuild"}` rising soon after
+   `stalls_total{action="rebuild"}` means the client was wedged;
+   `stall_unrecovered_total{action="rebuild"}` rising means the topic is
+   silent upstream.
+
+A rebuild cannot recover messages RDM never published: that gap closes as
+Darwin re-sends each running train's state. See ds-ingest's
+[docs/darwin-pushport.md](https://github.com/Distant-Signal/ds-ingest/blob/main/docs/darwin-pushport.md)
+("Stall watchdog").
+
 ### DistantSignalDarwinOffsetReset
 
 darwin-relay's Kafka consumer reset its offset within

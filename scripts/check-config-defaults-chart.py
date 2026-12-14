@@ -251,6 +251,19 @@ LATE_REASON_SAMPLING = (
         "darwinRelay.lateReasonSampling=true",
     ),
 )
+# darwin-relay's stall watchdog (DS-911): the DARWIN_STALL_* envs render only
+# when darwinRelay.stallWatchdog.mode is not off.
+STALL_WATCHDOG = (
+    "-f",
+    str(PREREQS),
+    *REQUIRED,
+    *sets(
+        "darwinRelay.enabled=true",
+        "redis.acl.clients.darwinRelay=true",
+        "ingestWriter.streams.darwin=apply",
+        "darwinRelay.stallWatchdog.mode=observe",
+    ),
+)
 # trust-backlog-consumer's train_service_labels writes (DS-513):
 # TRAIN_SERVICE_LABELS_ENABLED renders only when
 # trustBacklogConsumer.trainServiceLabelsEnabled is true.
@@ -288,6 +301,7 @@ RENDERS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("enricher on Claude", CLAUDE),
     ("schedulefeed keyless bucket", KEYLESS_BUCKET),
     ("darwin-relay late reason sampling", LATE_REASON_SAMPLING),
+    ("darwin-relay stall watchdog", STALL_WATCHDOG),
     ("trust-backlog-consumer train service labels", TRAIN_SERVICE_LABELS),
     ("TNDS producer over FTPS", TNDS_FTPS),
 )

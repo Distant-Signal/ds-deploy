@@ -178,6 +178,29 @@ Kafka value comes from the Push Port Secret.
             - name: DARWIN_LATE_REASON_SAMPLING
               value: "true"
             {{- end }}
+            {{- /*
+            The stall watchdog (DS-911; ds-ingest's docs/darwin-pushport.md,
+            "Stall watchdog"): nothing is rendered while the mode is off, the
+            relay's own default.
+            */}}
+            {{- $watchdog := .Values.darwinRelay.stallWatchdog }}
+            {{- if not (has $watchdog.mode (list "off" "observe" "rebuild")) }}
+            {{- fail (printf "darwinRelay.stallWatchdog.mode must be off, observe or rebuild, got %q" (toString $watchdog.mode)) }}
+            {{- end }}
+            {{- if ne $watchdog.mode "off" }}
+            - name: DARWIN_STALL_WATCHDOG_MODE
+              value: {{ $watchdog.mode | quote }}
+            - name: DARWIN_STALL_MINUTES
+              value: {{ $watchdog.minutes | quote }}
+            - name: DARWIN_STALL_QUIET_START_UTC
+              value: {{ $watchdog.quietStartUtc | toString | quote }}
+            - name: DARWIN_STALL_QUIET_END_UTC
+              value: {{ $watchdog.quietEndUtc | toString | quote }}
+            - name: DARWIN_STALL_QUIET_MINUTES
+              value: {{ $watchdog.quietMinutes | quote }}
+            - name: DARWIN_STALL_REBUILD_MIN_INTERVAL_MINUTES
+              value: {{ $watchdog.rebuildMinIntervalMinutes | quote }}
+            {{- end }}
             - name: RUST_LOG
               value: {{ .Values.darwinRelay.logLevel | quote }}
 {{- end }}
