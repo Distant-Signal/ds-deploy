@@ -5,6 +5,7 @@
   scripts/check-ingest-rollout.py baseline --prometheus-url URL --out FILE
   scripts/check-ingest-rollout.py verify --prometheus-url URL
       (--baseline FILE | --before TIME) [--wait-minutes 15]
+      [--allow-new-topic TOPIC]...
 
 Read-only: it sends only instant queries (GET /api/v1/query) to the
 Prometheus at --prometheus-url (or $PROMETHEUS_URL), with a bearer token
@@ -21,7 +22,9 @@ polls every --interval-seconds until every check passes or --wait-minutes
 runs out. What it checks, gap signals first:
 
   gaps        the consumers' stream-gap counters, a recreated
-              movement-events group, darwin-relay's offset resets, and
+              movement-events group, darwin-relay's offset resets (a
+              topic just added to darwin-relay may have its one
+              `no_committed_offset` reset: --allow-new-topic), and
               new dead letters (movement-feed's and the ingest streams'
               counters, the dead-letter stream lengths), all since the
               baseline;
@@ -290,6 +293,9 @@ class Scope:
     namespace: str
     fullname: str
     components: Sequence[str]
+    # Darwin topics just added to darwin-relay: their one `no_committed_offset`
+    # reset (the group's first read of the topic) is expected, not a gap.
+    allow_new_topics: Sequence[str] = ()
 
     def sel(self, extra: str = "") -> str:
         """Return a label selector scoped to the namespace."""
@@ -398,21 +404,56 @@ def check_gaps(
         )
     else:
         results.append(Result("group recreated", "ok", "no group recreated"))
+    results.extend(check_darwin_offset_resets(prom, scope, window))
+    return results
+
+
+def check_darwin_offset_resets(
+    prom: Prometheus, scope: Scope, window: str
+) -> list[Result]:
+    """darwin-relay's offset resets, except an added topic's first read.
+
+    Adding a topic to DARWIN_TOPICS gives the group no committed offset for
+    it: one `no_committed_offset` reset, then a replay. `--allow-new-topic`
+    excuses that reason for that topic only; any other reset still fails.
+    """
     metric = "distant_signal_darwin_relay_offset_resets_total"
-    got = scalar(prom.query(f"sum (increase({metric}{{{scope.sel()}}}[{window}]))"))
+    # A name is [A-Za-z0-9._-]: only `.` is special in a regex (doubled
+    # backslash: the matcher is a PromQL string).
+    topics = "|".join(t.replace(".", "\\\\.") for t in scope.allow_new_topics)
+    if topics:
+        counted = [
+            scalar(
+                prom.query(f"sum (increase({metric}{{{scope.sel(sel)}}}[{window}]))")
+            )
+            for sel in (
+                f'topic!~"{topics}"',
+                f'topic=~"{topics}", reason!="no_committed_offset"',
+            )
+        ]
+        got = None if all(c is None for c in counted) else sum(c or 0 for c in counted)
+    else:
+        got = scalar(prom.query(f"sum (increase({metric}{{{scope.sel()}}}[{window}]))"))
     if got is None:
-        results.append(Result("darwin offset reset", "skip", not_available(metric)))
-    elif got > 0:
-        results.append(
+        return [Result("darwin offset reset", "skip", not_available(metric))]
+    if got > 0:
+        return [
             Result(
                 "darwin offset reset",
                 "fail",
                 "darwin-relay reset its offset: its committed one was gone (outage?)",
             )
-        )
-    else:
-        results.append(Result("darwin offset reset", "ok", "no reset"))
-    return results
+        ]
+    if topics:
+        allowed = ", ".join(scope.allow_new_topics)
+        return [
+            Result(
+                "darwin offset reset",
+                "ok",
+                f"no reset (a no_committed_offset reset on {allowed} is allowed)",
+            )
+        ]
+    return [Result("darwin offset reset", "ok", "no reset")]
 
 
 def check_dead_letters(
@@ -982,6 +1023,14 @@ def authorization(args: argparse.Namespace) -> str | None:
     return f"Bearer {token}" if token else None
 
 
+def topic_name(text: str) -> str:
+    """Return a Kafka topic name, or refuse one that is not a plain name."""
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,249}", text):
+        msg = f"{text!r} is not a Kafka topic name (letters, digits, . _ -)"
+        raise argparse.ArgumentTypeError(msg)
+    return text
+
+
 def parser() -> argparse.ArgumentParser:
     """Return the command line parser."""
     p = argparse.ArgumentParser(
@@ -1005,6 +1054,15 @@ def parser() -> argparse.ArgumentParser:
         help="the release's resource-name prefix",
     )
     common.add_argument("--components", type=pathlib.Path, default=COMPONENTS)
+    common.add_argument(
+        "--allow-new-topic",
+        action="append",
+        default=[],
+        metavar="TOPIC",
+        type=topic_name,
+        help="a darwin topic just added to darwin-relay: its one "
+        "no_committed_offset reset is expected (repeatable)",
+    )
     common.add_argument(
         "--record", type=pathlib.Path, help="write every query and answer here (JSON)"
     )
@@ -1038,6 +1096,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         namespace=cast("str", args.namespace),
         fullname=cast("str", args.fullname),
         components=load_components(cast("pathlib.Path", args.components)),
+        allow_new_topics=tuple(cast("list[str]", args.allow_new_topic)),
     )
     try:
         if args.mode == "baseline":

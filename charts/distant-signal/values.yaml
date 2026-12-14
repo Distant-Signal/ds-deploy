@@ -4858,9 +4858,9 @@ darwinRelay:
   enabled: false
   image:
     repository: ghcr.io/distant-signal/images/darwin-relay
-    tag: "build.48826418178-3b48a02e34a013500494f3ba33ccbfccc6258bcf"
+    tag: "build.49321438841-754968dca47bed189e19e3c71808f606e6f75c1c"
     # -- Content digest override (see api.image.digest).
-    digest: "sha256:7770cf82a25a83fa90d89d577c7a83324679edbb03ca86ff80ee9e2b0985599e"
+    digest: "sha256:64c1420872d8e8c5f2120beb380d867fcd571160f90950278d76ff4a607ef6f6"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4899,6 +4899,25 @@ darwinRelay:
     # the Secret, so with `networkPolicy.egress.internetPorts` set the
     # egress policy cannot read its port: list it here.
     brokerPorts: [9092]
+    # -- The Push Port topics to read (DARWIN_TOPICS; ds-ingest's
+    # docs/darwin-pushport.md; this repository's docs/darwin-topics.md), at
+    # most 8, each a non-empty name without commas or spaces. Empty
+    # (default): the env is not rendered and the relay reads the one topic
+    # of the Secret's `topic` key, as before. Non-empty replaces that topic
+    # (so a list without it reads the new topic only). One consumer group
+    # reads them all. A topic the group has never read replays its whole
+    # retention (`autoOffsetReset: earliest`): DistantSignalDarwinConsumerLagHigh
+    # and DistantSignalDarwinOffsetReset (`no_committed_offset`, once) may
+    # fire. Needs a darwin-relay image from ds-ingest #58.
+    topics: []
+    # -- The payload format of each topic (DARWIN_TOPIC_FORMATS, rendered
+    # `topic=format,...`): `auto` (decide from each record; same as leaving
+    # the topic out), `json` (the `...-JSON` topic) or `jms-json-xml` (the
+    # topic without the suffix: a JMS JSON envelope around base64 Push Port
+    # XML). Empty (default): not rendered. Every key must be listed in
+    # `topics` when that is set. A bad entry is logged and counted by the
+    # relay, not fatal. Needs ds-ingest #59.
+    topicFormats: {}
   # -- A batch is published this many seconds after its first record
   # (BATCH_MAX_SECS). At least minBatchMaxSecs: ds:ingest:darwin's MAXLEN
   # (crates/ingest-stream/src/budget.rs) is budgeted for one batch that

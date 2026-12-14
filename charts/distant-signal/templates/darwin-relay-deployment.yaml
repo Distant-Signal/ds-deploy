@@ -157,6 +157,47 @@ Kafka value comes from the Push Port Secret.
                   optional: true
             - name: KAFKA_AUTO_OFFSET_RESET
               value: {{ $kafka.autoOffsetReset | quote }}
+            {{- /*
+            Several topics (docs/darwin-topics.md): rendered only when set.
+            Validated here because the relay refuses an illegal DARWIN_TOPICS
+            name by exiting (and a bad format entry only by logging it).
+            */}}
+            {{- $topics := $kafka.topics | default list }}
+            {{- if gt (len $topics) 8 }}
+            {{- fail (printf "darwinRelay.kafka.topics has %d entries; the relay reads at most 8." (len $topics)) }}
+            {{- end }}
+            {{- range $topic := $topics }}
+            {{- if or (not (kindIs "string" $topic)) (regexMatch "^$|[,\\s]" $topic) }}
+            {{- fail (printf "darwinRelay.kafka.topics entries must be non-empty strings without commas or spaces, got %q." (toString $topic)) }}
+            {{- end }}
+            {{- end }}
+            {{- if gt (len $topics) (len (uniq $topics)) }}
+            {{- fail "darwinRelay.kafka.topics lists a topic twice." }}
+            {{- end }}
+            {{- if $topics }}
+            - name: DARWIN_TOPICS
+              value: {{ join "," $topics | quote }}
+            {{- end }}
+            {{- $formats := $kafka.topicFormats | default dict }}
+            {{- range $topic, $format := $formats }}
+            {{- if not (has $format (list "auto" "json" "jms-json-xml")) }}
+            {{- fail (printf "darwinRelay.kafka.topicFormats[%s] must be auto, json or jms-json-xml, got %q." $topic (toString $format)) }}
+            {{- end }}
+            {{- if and $topics (not (has $topic $topics)) }}
+            {{- fail (printf "darwinRelay.kafka.topicFormats names %q, which is not in darwinRelay.kafka.topics." $topic) }}
+            {{- end }}
+            {{- if regexMatch "^$|[,=\\s]" $topic }}
+            {{- fail (printf "darwinRelay.kafka.topicFormats key %q must be a topic name without commas, equals signs or spaces." $topic) }}
+            {{- end }}
+            {{- end }}
+            {{- if $formats }}
+            {{- $pairs := list }}
+            {{- range $topic := keys $formats | sortAlpha }}
+            {{- $pairs = append $pairs (printf "%s=%s" $topic (get $formats $topic)) }}
+            {{- end }}
+            - name: DARWIN_TOPIC_FORMATS
+              value: {{ join "," $pairs | quote }}
+            {{- end }}
             - name: REDIS_URL
               value: {{ include "distant-signal.redisUrl" . | quote }}
             {{- include "distant-signal.redisClientAuthEnv" (dict "root" . "client" "darwinRelay" "user" "darwin-relay") }}

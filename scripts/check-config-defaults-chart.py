@@ -264,6 +264,22 @@ STALL_WATCHDOG = (
         "darwinRelay.stallWatchdog.mode=observe",
     ),
 )
+# darwin-relay's several topics (DS-934): DARWIN_TOPICS and
+# DARWIN_TOPIC_FORMATS render only when darwinRelay.kafka.topics and
+# topicFormats are set (the two production topics, one in each format).
+TOPICS = (
+    "-f",
+    str(PREREQS),
+    *REQUIRED,
+    *sets(
+        "darwinRelay.enabled=true",
+        "redis.acl.clients.darwinRelay=true",
+        "ingestWriter.streams.darwin=apply",
+        "darwinRelay.kafka.topics={prod-1010-Darwin-Train-Information-Push-Port-IIII2_0-JSON,prod-1010-Darwin-Train-Information-Push-Port-IIII2_0}",
+        "darwinRelay.kafka.topicFormats.prod-1010-Darwin-Train-Information-Push-Port-IIII2_0-JSON=json",
+        "darwinRelay.kafka.topicFormats.prod-1010-Darwin-Train-Information-Push-Port-IIII2_0=jms-json-xml",
+    ),
+)
 # trust-backlog-consumer's train_service_labels writes (DS-513):
 # TRAIN_SERVICE_LABELS_ENABLED renders only when
 # trustBacklogConsumer.trainServiceLabelsEnabled is true.
@@ -302,6 +318,7 @@ RENDERS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("schedulefeed keyless bucket", KEYLESS_BUCKET),
     ("darwin-relay late reason sampling", LATE_REASON_SAMPLING),
     ("darwin-relay stall watchdog", STALL_WATCHDOG),
+    ("darwin-relay several topics", TOPICS),
     ("trust-backlog-consumer train service labels", TRAIN_SERVICE_LABELS),
     ("TNDS producer over FTPS", TNDS_FTPS),
 )

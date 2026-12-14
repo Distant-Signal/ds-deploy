@@ -1884,13 +1884,16 @@ spec:
     The stall watchdog's gauge (DS-911), in a group of its own: the
     darwin-relay group's payload is near the 4096-byte limit. The gauge is
     registered at 0 and stays 0 while darwinRelay.stallWatchdog.mode is off,
-    so the alert is inert until the watchdog is switched on.
+    so the alert is inert until the watchdog is switched on. One series
+    per topic (darwinRelay.kafka.topics): `min`, so it fires only when
+    EVERY topic is stalled, as the relay's rebuild gate does. A permanently
+    silent old topic beside a healthy new one must not page forever.
     */}}
     - name: distant-signal.darwin-relay-watchdog
       rules:
         - alert: DistantSignalDarwinRelayStalled
           expr: |
-            max by (namespace) (distant_signal_darwin_relay_stalled{namespace="{{ $ns }}"}) == 1
+            min by (namespace) (distant_signal_darwin_relay_stalled{namespace="{{ $ns }}"}) == 1
           for: {{ .for }}
           labels:
             severity: {{ .severity }}
@@ -1899,7 +1902,7 @@ spec:
             {{- end }}
           annotations:
             summary: "darwin-relay has seen no Push Port record for longer than its stall limit"
-            description: "The watchdog's stall episode is open: the topic is silent upstream or the Kafka consumer is wedged. Check the relay's log for its STALLED line."
+            description: "Every topic is stalled: silent upstream or the Kafka consumer is wedged. Check the relay's log for its STALLED lines."
             runbook_url: {{ printf "%s#distantsignaldarwinrelaystalled" $runbook | quote }}
     {{- end }}
     {{- end }}
