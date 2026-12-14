@@ -28,6 +28,7 @@ import tempfile
 import threading
 import unittest
 import urllib.parse
+from collections.abc import Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import ModuleType
 from typing import ClassVar, override
@@ -102,6 +103,80 @@ def run_verify(name: str, *, before: bool = True) -> tuple[int, str, FakeClock]:
             rollout.Polling(900, 30, clock.time, clock.sleep),
         )
     return status, out.getvalue(), clock
+
+
+class ResetProm:
+    """Answers the offset-reset queries from per-selector counts."""
+
+    def __init__(self, counts: Mapping[str, float]) -> None:
+        """Map a substring of the query to the increase it answers."""
+        self.counts = counts
+        self.queries: list[str] = []
+
+    def query(self, promql: str, at: float | None = None) -> list[object]:
+        """Answer the first count whose key is in the query, else nothing."""
+        del at
+        self.queries.append(promql)
+        for key, value in self.counts.items():
+            if key in promql:
+                return [rollout.Sample({}, value)]
+        return []
+
+
+NEW_TOPIC = "prod-1010-Darwin-Train-Information-Push-Port-IIII2_0"
+
+
+class NewTopicResetTest(unittest.TestCase):
+    """--allow-new-topic excuses an added topic's first no_committed_offset."""
+
+    def results(
+        self, counts: Mapping[str, float], topics: tuple[str, ...]
+    ) -> list[str]:
+        """Return the offset-reset check's status and detail."""
+        sc = rollout.Scope("distant-signal", "distant-signal", [], topics)
+        prom = ResetProm(counts)
+        found = rollout.check_darwin_offset_resets(prom, sc, "660s")
+        return [f"{r.status} {r.detail}" for r in found]
+
+    def test_without_the_flag_any_reset_fails(self) -> None:
+        """No allowed topic: the plain query, and a reset fails."""
+        got = self.results({"offset_resets_total": 1}, ())
+        self.assertTrue(got[0].startswith("fail"))
+
+    def test_the_new_topics_first_read_is_allowed(self) -> None:
+        """Only the allowed topic's no_committed_offset reset: ok."""
+        counts = {
+            f'topic=~"{NEW_TOPIC}", reason!=': 0,
+            f'topic!~"{NEW_TOPIC}"': 0,
+        }
+        got = self.results(counts, (NEW_TOPIC,))
+        self.assertEqual(
+            got,
+            [f"ok no reset (a no_committed_offset reset on {NEW_TOPIC} is allowed)"],
+        )
+
+    def test_another_topics_reset_still_fails(self) -> None:
+        """A reset on any other topic fails."""
+        counts = {f'topic!~"{NEW_TOPIC}"': 1, f'topic=~"{NEW_TOPIC}", reason!=': 0}
+        self.assertTrue(self.results(counts, (NEW_TOPIC,))[0].startswith("fail"))
+
+    def test_another_reason_on_the_new_topic_still_fails(self) -> None:
+        """Only no_committed_offset is excused, even on the allowed topic."""
+        counts = {f'topic!~"{NEW_TOPIC}"': 0, f'topic=~"{NEW_TOPIC}", reason!=': 1}
+        self.assertTrue(self.results(counts, (NEW_TOPIC,))[0].startswith("fail"))
+
+    def test_no_series_is_skipped(self) -> None:
+        """An image without the counter skips the check."""
+        self.assertTrue(self.results({}, (NEW_TOPIC,))[0].startswith("skip"))
+
+    def test_the_flag_refuses_a_name_that_is_not_a_topic(self) -> None:
+        """A selector-breaking value is a usage error."""
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            rollout.parser().parse_args(
+                ["verify", "--before", "1", "--allow-new-topic", 'x"}']
+            )
+        self.assertIn("not a Kafka topic name", err.getvalue())
 
 
 class VerifyTest(unittest.TestCase):

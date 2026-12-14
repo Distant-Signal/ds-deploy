@@ -43,6 +43,15 @@ or 15 minutes have passed (`--wait-minutes`). If nobody took a baseline,
 timestamp, or ISO 8601 in UTC, e.g. `--before 2026-11-04T19:05:00`). Use a
 time shortly before the deploy started.
 
+When the deploy adds a Darwin topic, name it so the one expected offset
+reset does not fail the check (and expect `darwin lag` to wait while the
+topic's retention replays):
+
+```sh
+uv run scripts/check-ingest-rollout.py verify --baseline /tmp/ingest-baseline.json \
+  --allow-new-topic prod-1010-Darwin-Train-Information-Push-Port-IIII2_0
+```
+
 If Prometheus needs authentication, pass `--bearer-token-file FILE` (or set
 `PROMETHEUS_BEARER_TOKEN`) or `--basic-auth-file FILE` (holding
 `user:password`). `--ca-file` sets a CA bundle for https. The script sends
@@ -58,7 +67,7 @@ waiting won't undo it:
 |---|---|
 | stream gaps | trust-consumer, full-coverage-consumer or trust-backlog-consumer counted a stream gap since the baseline (`*_stream_gap_detected_total`): entries were trimmed before that consumer read them |
 | group recreated | a movement-events consumer group was recreated (`movement_feed_group_recreated_total`): Redis lost the stream or the group |
-| darwin offset reset | darwin-relay reset its Kafka offset (`darwin_relay_offset_resets_total`): its committed offset was gone |
+| darwin offset reset | darwin-relay reset its Kafka offset (`darwin_relay_offset_resets_total`): its committed offset was gone. Adding a topic to `darwinRelay.kafka.topics` is **expected** to fail this once (`reason="no_committed_offset"`: the group's first read of that topic, then a replay of its retention): pass `--allow-new-topic TOPIC` (repeatable) to excuse that reason for that topic only. Any other reset, or a reset on any other topic, still fails ([darwin-topics.md](darwin-topics.md)) |
 | dead letters | new dead letters since the baseline: movement-feed's (`movement_feed_deadlettered_total`), the ingest streams' (`ingest_stream_dead_lettered_total`), or a dead-letter stream longer than before |
 | cronjob (a poller's) | a poller CronJob in the `pollers` group missed a scheduled start, its `kube_cronjob_next_schedule_time` over 10 minutes in the past with no run going, so that run never happened. Or a run of it started since the baseline failed (`kube_job_failed`). Its data waits for the next run. Suspended CronJobs are only reported; a late start with a run still going waits |
 

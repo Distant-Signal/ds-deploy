@@ -99,8 +99,49 @@ tests:
           - exp_labels: {severity: warning, namespace: distant-signal}
             exp_annotations:
               summary: darwin-relay has seen no Push Port record for longer than its stall limit
-              description: "The watchdog's stall episode is open: the topic is silent upstream or the Kafka consumer is wedged. Check the relay's log for its STALLED line."
+              description: "Every topic is stalled: silent upstream or the Kafka consumer is wedged. Check the relay's log for its STALLED lines."
               runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwinrelaystalled
       - eval_time: 35m
+        alertname: DistantSignalDarwinRelayStalled
+        exp_alerts: []
+
+  # Two topics (darwinRelay.kafka.topics), one series each. The old topic
+  # stays stalled from 10m on, the new one is healthy: min is 0, never fires.
+  # The relay's whole-consumer stall is the case where both are 1.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_darwin_relay_stalled{namespace="distant-signal", pod="d", topic="old-JSON"}'
+        values: '0x9 1x50'
+      - series: 'distant_signal_darwin_relay_stalled{namespace="distant-signal", pod="d", topic="new"}'
+        values: '0x59'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: DistantSignalDarwinRelayStalled
+        exp_alerts: []
+      - eval_time: 55m
+        alertname: DistantSignalDarwinRelayStalled
+        exp_alerts: []
+
+  # Both topics stalled from 10m (new one from 20m): fires 5m after the last
+  # one opens, and clears when either returns to 0.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_darwin_relay_stalled{namespace="distant-signal", pod="d", topic="old-JSON"}'
+        values: '0x9 1x40 0x10'
+      - series: 'distant_signal_darwin_relay_stalled{namespace="distant-signal", pod="d", topic="new"}'
+        values: '0x19 1x30 0x10'
+    alert_rule_test:
+      - eval_time: 22m
+        alertname: DistantSignalDarwinRelayStalled
+        exp_alerts: []
+      - eval_time: 26m
+        alertname: DistantSignalDarwinRelayStalled
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: darwin-relay has seen no Push Port record for longer than its stall limit
+              description: "Every topic is stalled: silent upstream or the Kafka consumer is wedged. Check the relay's log for its STALLED lines."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwinrelaystalled
+      - eval_time: 55m
         alertname: DistantSignalDarwinRelayStalled
         exp_alerts: []
