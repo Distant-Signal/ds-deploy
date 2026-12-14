@@ -1024,10 +1024,10 @@ pollers:
     enabled: false
     image:
       repository: ghcr.io/distant-signal/images/poller-incidents
-      tag: "build.46201487438-5892e6b82d4580c1361d3676e721d6cc99ea4f1e"
+      tag: "build.48826382013-4c032023afa52154b03b46f3a3507cd1644c7de9"
       # -- Content digest override. See api.image.digest's own comment below
       # for the full rationale; same shape here.
-      digest: "sha256:78264d05e92c84bfae0d2ffdd6f41c29ac982f090b581ecc638f1884bfb680df"
+      digest: "sha256:84ef0f875c40166e8bca419fa3580002518e8dfa79830f52ecb130d638392493"
       # -- Source repository. See api.image.source.
       source: https://github.com/Distant-Signal/ds-pollers
       pullPolicy: IfNotPresent
@@ -1094,10 +1094,10 @@ pollers:
     enabled: false
     image:
       repository: ghcr.io/distant-signal/images/poller-stations
-      tag: "build.46201487438-5892e6b82d4580c1361d3676e721d6cc99ea4f1e"
+      tag: "build.48826382013-4c032023afa52154b03b46f3a3507cd1644c7de9"
       # -- Content digest override. See api.image.digest's own comment below
       # for the full rationale; same shape here.
-      digest: "sha256:0db92fb5359ae13e04128c1597249f85d7d0fbec70a7d4b44058844ff8917dc6"
+      digest: "sha256:4867cea314160e2bbb3314a281557b3a1ab94d5222f51ffcee1fc476d061ffd5"
       # -- Source repository. See api.image.source.
       source: https://github.com/Distant-Signal/ds-pollers
       pullPolicy: IfNotPresent
@@ -1209,10 +1209,10 @@ pollers:
     enabled: false
     image:
       repository: ghcr.io/distant-signal/images/poller-tfl
-      tag: "build.46201487438-5892e6b82d4580c1361d3676e721d6cc99ea4f1e"
+      tag: "build.48826382013-4c032023afa52154b03b46f3a3507cd1644c7de9"
       # -- Content digest override. See api.image.digest's own comment below
       # for the full rationale; same shape here.
-      digest: "sha256:45e59a286284f056900fd2b033d2618a241aac39301a5d9fe5ca945df42fc614"
+      digest: "sha256:fcf9036053c8e99352e71ed4f31a670ff5af805dbaec3d42d6ced636d729cb44"
       # -- Source repository. See api.image.source.
       source: https://github.com/Distant-Signal/ds-pollers
       pullPolicy: IfNotPresent
@@ -1352,10 +1352,10 @@ pollers:
     enabled: false
     image:
       repository: ghcr.io/distant-signal/images/poller-tocs
-      tag: "build.46201487438-5892e6b82d4580c1361d3676e721d6cc99ea4f1e"
+      tag: "build.48826382013-4c032023afa52154b03b46f3a3507cd1644c7de9"
       # -- Content digest override. See api.image.digest's own comment below
       # for the full rationale; same shape here.
-      digest: "sha256:15a2c1448f8cf235f3e8fb1857ca6490260c4f023ce04dd45cbd84dfc5817a1c"
+      digest: "sha256:fbfb0708197d31324a2b1be8538ff79e655c2d009a25ba632aaa08a821e557f4"
       # -- Source repository. See api.image.source.
       source: https://github.com/Distant-Signal/ds-pollers
       pullPolicy: IfNotPresent
@@ -1449,10 +1449,10 @@ pollers:
     enabled: false
     image:
       repository: ghcr.io/distant-signal/images/poller-ldbws
-      tag: "build.47331098320-08db539d9e69d5eea6d0b8157b1f55114d1907c5"
+      tag: "build.48826382013-4c032023afa52154b03b46f3a3507cd1644c7de9"
       # -- Content digest override. See api.image.digest's own comment below
       # for the full rationale; same shape here.
-      digest: "sha256:41013c961a7b17d2a66ae4901227be74b5628c17b5bff1d317c3f1f87d6954a3"
+      digest: "sha256:16490f3cb2398cab697381c2fef354fdc5ed9b7ec7cb53d1100dc83c62cd6773"
       # -- Source repository. See api.image.source.
       source: https://github.com/Distant-Signal/ds-pollers
       pullPolicy: IfNotPresent
@@ -2827,10 +2827,10 @@ ingestWriter:
   enabled: false
   image:
     repository: ghcr.io/distant-signal/images/ingest-writer
-    tag: "build.47361539827-fa574819e24a7f17bb50e4e0430aee1488d2e1a3"
+    tag: "build.48826418178-3b48a02e34a013500494f3ba33ccbfccc6258bcf"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:28cd8c189fbf0a9a971df992305d5ee66df71b5abede0381ed9be102d517d325"
+    digest: "sha256:5b260d45d35da6fa0ca20cbcf9dcafc9cc11b3b0458119b9b41208b226b7c281"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -3117,10 +3117,10 @@ aggregator:
   progressStallSecs: 1800
   image:
     repository: ghcr.io/distant-signal/images/aggregator
-    tag: "build.46592635520-538f6b5954df761510cd3daea8e2569fc6e8406b"
+    tag: "build.48827035225-191a5d0e1c30787238809f3f006006a563090bee"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:50b77cbba28599bce4440005ac29d277c5bcf932805cd8230c240054d1ae57a4"
+    digest: "sha256:71b1f69ddee0269a21c8dbb73c0345a2080fd6586bc08f41c71c1e022d9d3138"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-workers
     pullPolicy: IfNotPresent
@@ -3395,10 +3395,10 @@ notifier:
   progressStallSecs: 900
   image:
     repository: ghcr.io/distant-signal/images/notifier
-    tag: "build.46592635520-538f6b5954df761510cd3daea8e2569fc6e8406b"
+    tag: "build.48827035225-191a5d0e1c30787238809f3f006006a563090bee"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:f469fa86bbb578a5c0dbb6c4d752df0e8b88a490b1fe10647bf981f5c941e7b9"
+    digest: "sha256:f660ad2dee4abaf372196e130eb4de0935221b700c5c5d9e8e16580fcdc03dc5"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-workers
     pullPolicy: IfNotPresent
@@ -4021,10 +4021,10 @@ enricher:
     type: Recreate
   image:
     repository: ghcr.io/distant-signal/images/enricher
-    tag: "build.46592635520-538f6b5954df761510cd3daea8e2569fc6e8406b"
+    tag: "build.48827035225-191a5d0e1c30787238809f3f006006a563090bee"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:757f2ec22e5f87aa07048e298f166f0ec65d455915dcdf2b97576dfdf90b4b3d"
+    digest: "sha256:38baa63566b0c5a6fc495729dfd60de2466305eeb9ace7c5e00049d1a300f7f5"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-workers
     pullPolicy: IfNotPresent
@@ -4317,10 +4317,10 @@ enricher:
 trustConsumer:
   image:
     repository: ghcr.io/distant-signal/images/trust-consumer
-    tag: "build.47361539827-fa574819e24a7f17bb50e4e0430aee1488d2e1a3"
+    tag: "build.48826418178-3b48a02e34a013500494f3ba33ccbfccc6258bcf"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:12e5c3bd7672d68c2e27b2ab11f88be9879542a61292b28c058c28471c4e8842"
+    digest: "sha256:33cc0ff03d83da67ca0294ba6c37f7cac643526791732054721b261e4b94af92"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4468,10 +4468,10 @@ trustConsumer:
 fullCoverageConsumer:
   image:
     repository: ghcr.io/distant-signal/images/full-coverage-consumer
-    tag: "build.47361539827-fa574819e24a7f17bb50e4e0430aee1488d2e1a3"
+    tag: "build.48826418178-3b48a02e34a013500494f3ba33ccbfccc6258bcf"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:c74e814a4e5ecc1e89fe78b46571a8016f60a7eb5163ba97322442b2c9c76939"
+    digest: "sha256:48c1293e63fef2ce6e843e4d674e8cac0c1fbaee882071f7f3c3c4ede8739ffe"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4600,10 +4600,10 @@ fullCoverageConsumer:
 trustBacklogConsumer:
   image:
     repository: ghcr.io/distant-signal/images/trust-backlog-consumer
-    tag: "build.47361539827-fa574819e24a7f17bb50e4e0430aee1488d2e1a3"
+    tag: "build.48826418178-3b48a02e34a013500494f3ba33ccbfccc6258bcf"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:baa338656dbf9a912a685739e0d65dfe668a12f274438e03d1a4720de9e86e4b"
+    digest: "sha256:4aa21e5a214deb8781fcc7f03dea42431cefd0824c970c59252f4e762882d7ab"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4728,10 +4728,10 @@ movementRelay:
   enabled: true
   image:
     repository: ghcr.io/distant-signal/images/movement-relay
-    tag: "build.47361539827-fa574819e24a7f17bb50e4e0430aee1488d2e1a3"
+    tag: "build.48826418178-3b48a02e34a013500494f3ba33ccbfccc6258bcf"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:89b7c77eca168adf0e7c76ed71691901752496a0ca22df9f260d02898653b546"
+    digest: "sha256:759a989fccbe1e72d879b90e0d84bad98d84ca35b2590f1505b4d3eb78a6a738"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4858,9 +4858,9 @@ darwinRelay:
   enabled: false
   image:
     repository: ghcr.io/distant-signal/images/darwin-relay
-    tag: "build.47361539827-fa574819e24a7f17bb50e4e0430aee1488d2e1a3"
+    tag: "build.48826418178-3b48a02e34a013500494f3ba33ccbfccc6258bcf"
     # -- Content digest override (see api.image.digest).
-    digest: "sha256:562de570fea48dea5ab26c20720b4e5d0132d30a64fe9fd143fe461e1ad35387"
+    digest: "sha256:7770cf82a25a83fa90d89d577c7a83324679edbb03ca86ff80ee9e2b0985599e"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4923,6 +4923,35 @@ darwinRelay:
   # image built with PR #23 of ds-ingest (an older image ignores it). Turn it
   # off after about a day.
   lateReasonSampling: false
+  # -- The stall watchdog (DS-911; ds-ingest's docs/darwin-pushport.md,
+  # "Stall watchdog"). From 2026-12-05 the Push Port topic went silent
+  # (no documents and no heartbeats) five times while the relay showed lag 0,
+  # and /livez treats a silent topic as idle. The watchdog tells an upstream
+  # silence from a wedged consumer by experiment. It never fails /livez or
+  # /healthz. Needs a darwin-relay image from ds-ingest #55 (an older image
+  # ignores the envs).
+  stallWatchdog:
+    # -- `off` (default: none of the envs below is rendered), `observe`
+    # (log a WARN per stall episode with librdkafka's statistics, export
+    # `distant_signal_darwin_relay_stalled`) or `rebuild` (also recreate the
+    # consumer, at most once per rebuildMinIntervalMinutes, resuming from the
+    # committed offset). Anything else fails the render.
+    mode: "off"
+    # -- DARWIN_STALL_MINUTES: no record of any kind (heartbeats count) for
+    # longer than this is a stall (1-1440).
+    minutes: 20
+    # -- DARWIN_STALL_QUIET_START_UTC, `HH:MM` UTC: the start of the nightly
+    # gap (about 02:08-02:48Z), where quietMinutes replaces `minutes`.
+    quietStartUtc: "02:00"
+    # -- DARWIN_STALL_QUIET_END_UTC, `HH:MM` UTC (may wrap midnight; equal
+    # ends switch the window off).
+    quietEndUtc: "03:00"
+    # -- DARWIN_STALL_QUIET_MINUTES: the stall limit inside the window (never
+    # below `minutes`).
+    quietMinutes: 90
+    # -- DARWIN_STALL_REBUILD_MIN_INTERVAL_MINUTES: at most one rebuild per
+    # this long (`rebuild` mode).
+    rebuildMinIntervalMinutes: 60
   extraEnv: []
   # One batch (a few thousand rows) in memory plus librdkafka's fetch
   # buffers; the topic is far busier than Train Movements.
@@ -4962,10 +4991,10 @@ pollerIrishRailGtfs:
   enabled: false
   image:
     repository: ghcr.io/distant-signal/images/poller-irish-rail-gtfs
-    tag: "build.46551893813-3eaa3a59a8c61fb6337dd2ad4e1d7e9be17c20e7"
+    tag: "build.48826382013-4c032023afa52154b03b46f3a3507cd1644c7de9"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:820e90034e9fb7c259758ec882ed63f9cae70588db126db0d6c2a4ff8eacfecd"
+    digest: "sha256:358c56d70a10767512a1f6842be01b8c1eabd80e65c1e03382767307d0ee712c"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-pollers
     pullPolicy: IfNotPresent
@@ -5027,10 +5056,10 @@ pollerIrishRailLive:
   enabled: false
   image:
     repository: ghcr.io/distant-signal/images/poller-irish-rail-live
-    tag: "build.46201487438-5892e6b82d4580c1361d3676e721d6cc99ea4f1e"
+    tag: "build.48826382013-4c032023afa52154b03b46f3a3507cd1644c7de9"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:e260627214bb9c442b3107ef26dd904ec9458d957d0cf79129c369314752db17"
+    digest: "sha256:0cc7221cf7e0dc32ed5947a6c25c93d276359104d12d36fed7f249548c25a949"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-pollers
     pullPolicy: IfNotPresent
@@ -5093,10 +5122,10 @@ pollerNirStations:
   enabled: false
   image:
     repository: ghcr.io/distant-signal/images/poller-nir-stations
-    tag: "build.46268421156-91a1004338f768831d74b8605425daec4ed9d277"
+    tag: "build.48826382013-4c032023afa52154b03b46f3a3507cd1644c7de9"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:a47365a50dad07507c2c925d37cd0abce7fc17539a27546e02f4af9359c91907"
+    digest: "sha256:5758eedf3db4c98377faf0885fb4b3ec7e3ad003931a9beddfa80942f5849731"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-pollers
     pullPolicy: IfNotPresent
@@ -5148,9 +5177,9 @@ pollerTransitSchedule:
   image:
     repository: ghcr.io/distant-signal/images/poller-transit-schedule
     # -- Build tag; see api.image.tag. Empty means "use the chart's appVersion".
-    tag: "build.46201487438-5892e6b82d4580c1361d3676e721d6cc99ea4f1e"
+    tag: "build.48826382013-4c032023afa52154b03b46f3a3507cd1644c7de9"
     # -- Content digest override. See api.image.digest's own comment above.
-    digest: "sha256:174205d4e696544926aa6456a9a1686721e78ca86b5b8b94c74c83f929a5e231"
+    digest: "sha256:4d59321b99700f3bd1bb7b8521e26461252f6f589d9a7433189c0b9c21060e9e"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-pollers
     pullPolicy: IfNotPresent
@@ -7103,6 +7132,12 @@ metrics:
     # (distant_signal_darwin_relay_records_total{outcome="malformed"}): not
     # gzip or JSON, or over its gunzip cap (8 MiB from ds-ingest 6379550). The
     # skipped record's offset is committed, so it is lost.
+    #
+    # DistantSignalDarwinRelayStalled: the stall watchdog's episode is open
+    # (distant_signal_darwin_relay_stalled == 1) for `for`: no record of any
+    # kind for darwinRelay.stallWatchdog.minutes (quietMinutes in its nightly
+    # window). Inert while the watchdog's mode is off (the gauge stays 0). In
+    # its own group, distant-signal.darwin-relay-watchdog.
     darwinRelay:
       enabled: true
       stale:
@@ -7152,6 +7187,9 @@ metrics:
         severity: warning
       malformed:
         window: 15m
+        severity: warning
+      stalled:
+        for: 5m
         severity: warning
     # DistantSignalDbPoolAcquireTimeouts: a component's Postgres pool timed
     # out handing out a connection (distant_signal_db_pool_acquire_timeouts_total,
