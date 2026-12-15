@@ -469,6 +469,54 @@ jobs:
             grep -qF "api.${key}: removed on 2026-10-14" <<<"${err}" || fail "the failure must name api.${key}: ${err}"
           done
 
+      # Planner station groups (docs/station-groups-shadow.md): unset and
+      # `off` render TRIP_PLAN_STATION_GROUPS "false" (the api's default) and
+      # none of the shadow's settings; `shadow` with a sample renders them;
+      # a value outside the api's range fails the render, naming the key.
+      - name: helm template (planner station groups shadow)
+        run: |
+          set -euo pipefail
+          base=(
+            -f charts/distant-signal/ci/ingest-prereqs.yaml
+            --set trustConsumer.kafka.brokers=kafka.example.com:9094
+            --set trustConsumer.kafka.topic=test-topic
+            --set trustConsumer.kafka.saslMechanism=PLAIN
+            --set enricher.llm.baseUrl=http://llm.example.com/v1
+            --set enricher.llm.model=test-model
+            --set api.sso.issuerUrl=https://sso.example.com
+            --set api.sso.clientId=test-client
+            --set api.sso.clientSecret=test-secret
+            --set api.sso.redirectUrl=https://app.example.com/callback
+            --set api.sso.postLoginRedirectUrl=https://app.example.com/
+          )
+          render() { helm template distant-signal charts/distant-signal "${base[@]}" "$@"; }
+          fail() { echo "$1" >&2; exit 1; }
+          # want <render> <env name> <value>: the env renders with the value
+          want() {
+            local got
+            got=$(grep -A1 -E "name: $2\$" <<<"$1" | sed -n 2p | tr -d ' ')
+            [[ "${got}" == "value:\"$3\"" ]] || fail "$2 must render $3, got ${got}"
+          }
+          for set in "" "--set api.tripPlanStationGroups=off"; do
+            # shellcheck disable=SC2086 # the words of $set are the arguments
+            out=$(render ${set})
+            want "${out}" TRIP_PLAN_STATION_GROUPS false
+            if grep -q 'name: TRIP_PLAN_STATION_GROUPS_SHADOW' <<<"${out}"; then fail "no shadow setting may render by default"; fi
+          done
+          out=$(render --set api.tripPlanStationGroups=shadow --set api.tripPlanStationGroupsShadowSample=0.02 \
+            --set api.tripPlanStationGroupsShadowConcurrency=2 --set api.tripPlanStationGroupsShadowTimeoutMs=5000)
+          want "${out}" TRIP_PLAN_STATION_GROUPS shadow
+          want "${out}" TRIP_PLAN_STATION_GROUPS_SHADOW_SAMPLE 0.02
+          want "${out}" TRIP_PLAN_STATION_GROUPS_SHADOW_CONCURRENCY 2
+          want "${out}" TRIP_PLAN_STATION_GROUPS_SHADOW_TIMEOUT_MS 5000
+          for bad in tripPlanStationGroups=maybe tripPlanStationGroupsShadowSample=1.5 tripPlanStationGroupsShadowSample=abc \
+            tripPlanStationGroupsShadowConcurrency=3 tripPlanStationGroupsShadowTimeoutMs=50 tripPlanStationGroupsShadowTimeoutMs=20000; do
+            # shellcheck disable=SC2310 # render is expected to fail here; that failure is the assertion
+            if err=$(render --set "api.${bad}" 2>&1 >/dev/null); then fail "api.${bad} rendered"; fi
+            grep -qF "api.${bad%%=*} is" <<<"${err}" || fail "the failure must name api.${bad%%=*}: ${err}"
+          done
+          echo "planner station groups render OK"
+
       # Release B (ingest phase 5, docs/ingest-phase5-runbook.md): every
       # producer has only its db or stream sink and every internal reader
       # its direct read; no /private URL, internal OAuth credential,
