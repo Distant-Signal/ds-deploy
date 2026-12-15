@@ -683,8 +683,54 @@ with api.extraEnv, which replaces an entry of the same name.
               value: {{ $darwinTurnaround | quote }}
             - name: API_REJECT_NUMERIC_IDS
               value: {{ .Values.api.rejectNumericIds | default false | quote }}
+            {{- /* Station groups in the trip planner: off, shadow or on (true
+                 and false still parse in the api). Off and unset render
+                 "false", the api's own default, so the env is unchanged until
+                 shadow or on is chosen. The shadow's sample, concurrency and
+                 time limit render only when set, and the render fails
+                 outside the api's own ranges. */}}
+            {{- $stationGroups := .Values.api.tripPlanStationGroups | default "off" | toString }}
+            {{- if not (has $stationGroups (list "off" "shadow" "on" "false" "true")) }}
+            {{- fail (printf "api.tripPlanStationGroups is %q: it must be off, shadow or on (true and false also parse)." $stationGroups) }}
+            {{- end }}
             - name: TRIP_PLAN_STATION_GROUPS
-              value: {{ .Values.api.tripPlanStationGroups | default false | quote }}
+              value: {{ ternary "false" $stationGroups (eq $stationGroups "off") | quote }}
+            {{- $sgSample := .Values.api.tripPlanStationGroupsShadowSample }}
+            {{- if not (kindIs "invalid" $sgSample) }}
+            {{- $sgSampleText := toString $sgSample }}
+            {{- if not (regexMatch "^[0-9]+(\\.[0-9]+)?$" $sgSampleText) }}
+            {{- fail (printf "api.tripPlanStationGroupsShadowSample is %q: it must be a number from 0 to 1." $sgSampleText) }}
+            {{- end }}
+            {{- if gt (float64 $sgSampleText) 1.0 }}
+            {{- fail (printf "api.tripPlanStationGroupsShadowSample is %s: it must be a number from 0 to 1." $sgSampleText) }}
+            {{- end }}
+            - name: TRIP_PLAN_STATION_GROUPS_SHADOW_SAMPLE
+              value: {{ $sgSampleText | quote }}
+            {{- end }}
+            {{- $sgConcurrency := .Values.api.tripPlanStationGroupsShadowConcurrency }}
+            {{- if not (kindIs "invalid" $sgConcurrency) }}
+            {{- $sgConcurrencyText := toString $sgConcurrency }}
+            {{- if not (regexMatch "^[0-9]+$" $sgConcurrencyText) }}
+            {{- fail (printf "api.tripPlanStationGroupsShadowConcurrency is %q: it must be 1 or 2." $sgConcurrencyText) }}
+            {{- end }}
+            {{- if or (lt (int $sgConcurrencyText) 1) (gt (int $sgConcurrencyText) 2) }}
+            {{- fail (printf "api.tripPlanStationGroupsShadowConcurrency is %s: it must be 1 or 2." $sgConcurrencyText) }}
+            {{- end }}
+            - name: TRIP_PLAN_STATION_GROUPS_SHADOW_CONCURRENCY
+              value: {{ $sgConcurrencyText | quote }}
+            {{- end }}
+            {{- $sgTimeout := .Values.api.tripPlanStationGroupsShadowTimeoutMs }}
+            {{- if not (kindIs "invalid" $sgTimeout) }}
+            {{- $sgTimeoutText := toString $sgTimeout }}
+            {{- if not (regexMatch "^[0-9]+$" $sgTimeoutText) }}
+            {{- fail (printf "api.tripPlanStationGroupsShadowTimeoutMs is %q: it must be a whole number from 100 to 10000." $sgTimeoutText) }}
+            {{- end }}
+            {{- if or (lt (int $sgTimeoutText) 100) (gt (int $sgTimeoutText) 10000) }}
+            {{- fail (printf "api.tripPlanStationGroupsShadowTimeoutMs is %s: it must be a whole number from 100 to 10000." $sgTimeoutText) }}
+            {{- end }}
+            - name: TRIP_PLAN_STATION_GROUPS_SHADOW_TIMEOUT_MS
+              value: {{ $sgTimeoutText | quote }}
+            {{- end }}
             {{- /* Log out everywhere -- see api.logoutEverywhere in values.yaml.
                  The api refuses to start on an invalid SSO_END_SESSION_URL
                  and on the switch without one, so the URL is rendered only

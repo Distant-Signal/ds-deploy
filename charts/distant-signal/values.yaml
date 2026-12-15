@@ -1630,7 +1630,7 @@ api:
     # -- The build tag (`build.<run id>-<commit>`), bumped with `digest` by
     # Renovate's ds-images group (renovate.json5). Empty means "use the
     # chart's appVersion".
-    tag: "build.49044656034-4fb353e7ed15b386421e927ddd0c9abcc160f835"
+    tag: "build.49437806114-1217077e7b9c20730cc55cc50dacd4e7be49f0f4"
     # -- Exact content digest (sha256:<64 hex chars>) of the pinned build.
     # When set, `distant-signal.image` (templates/_helpers.tpl) renders
     # `<repository>@<digest>`, ignoring `tag`/`appVersion` entirely --
@@ -1643,7 +1643,7 @@ api:
     # (repo split spec §5.4): ds-images for the services, ds-core for
     # ds-migrate. To hold one service back, revert its tag and digest in a
     # PR. Empty falls back to tag/appVersion.
-    digest: "sha256:dbf784e358b7dff67cbf5874611618bf76b88d2837224a479a90d5648dbb6211"
+    digest: "sha256:61410a0b8bc70f1b736afb3306ca13814fafbb7b24f11ae9922099c19dc236d1"
     # -- The repository this image is built from, as its
     # `org.opencontainers.image.source` label says: the api's
     # `/public/version` lists it (AGPL-3.0 §13), and release-order.py
@@ -2241,10 +2241,27 @@ api:
   # `before` query. MUST stay false until 2026-12-21 and until DS-MCP has
   # been told (ds-api's docs/opaque-ids-stage-3.md). Off by default.
   rejectNumericIds: false
-  # -- Station groups in the trip planner (TRIP_PLAN_STATION_GROUPS): the
-  # planner treats the stations of a group (e.g. STP/SPL and PAD/PDX) as one
-  # for interchanges. Off by default; verify before enabling.
-  tripPlanStationGroups: false
+  # -- Station groups in the trip planner (TRIP_PLAN_STATION_GROUPS): `off`,
+  # `shadow` or `on` (`true` and `false` also parse). The planner treats the
+  # stations of a group (e.g. STP/SPL and PAD/PDX) as one for interchanges.
+  # `shadow` serves the plan as `off` and, for the sampled fraction below,
+  # compares it with the groups in the background and only counts the
+  # difference. Off by default and renders `false` then, so the env is
+  # unchanged (quote it: unquoted off and on are YAML booleans). Rollout:
+  # ds-api's docs/trip-planner-station-groups.md; here docs/station-groups-shadow.md.
+  tripPlanStationGroups: "off"
+  # -- Fraction of `/Trips/plan` requests the shadow compares
+  # (TRIP_PLAN_STATION_GROUPS_SHADOW_SAMPLE, 0 to 1; the render fails outside
+  # it). Null leaves the env unset: the api's own 0, so none are compared.
+  tripPlanStationGroupsShadowSample: null
+  # -- Comparisons the shadow runs at once
+  # (TRIP_PLAN_STATION_GROUPS_SHADOW_CONCURRENCY, 1 or 2). Null leaves the env
+  # unset: the api's own 1.
+  tripPlanStationGroupsShadowConcurrency: null
+  # -- One shadow comparison's time limit in milliseconds
+  # (TRIP_PLAN_STATION_GROUPS_SHADOW_TIMEOUT_MS, 100 to 10000). Null leaves
+  # the env unset: the api's own 3000.
+  tripPlanStationGroupsShadowTimeoutMs: null
   # -- Log out everywhere (LOGOUT_EVERYWHERE_ENABLED, SSO_END_SESSION_URL):
   # `POST /auth/logout-everywhere` ends all of the user's website sessions
   # and the single sign-on session, and revokes the user's MCP tokens and
