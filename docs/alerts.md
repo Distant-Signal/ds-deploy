@@ -2405,6 +2405,8 @@ only when every topic is stalled, as the relay's rebuild gate does: one
 permanently silent topic beside a healthy one is not an incident. A single
 silent topic still shows as `distant_signal_darwin_relay_stalled{topic}` 1
 and `time() - last_message_timestamp_seconds{topic}` growing.
+[DistantSignalDarwinTopicSilent](#distantsignaldarwintopicsilent) is the
+alert for one silent topic.
 
 1. Find the relay's `darwin-relay: STALLED` WARN line: the silence, the last
    record's time, and librdkafka's last statistics (group and join state,
@@ -2425,6 +2427,103 @@ A rebuild cannot recover messages RDM never published: that gap closes as
 Darwin re-sends each running train's state. See ds-ingest's
 [docs/darwin-pushport.md](https://github.com/Distant-Signal/ds-ingest/blob/main/docs/darwin-pushport.md)
 ("Stall watchdog").
+
+### DistantSignalDarwinTopicSilent
+
+ONE Push Port topic (the `topic` label) has read no record of any kind
+(`increase(distant_signal_darwin_relay_records_total{topic}[900s]) == 0`,
+recorded as `distant_signal:darwin_topic_records:increase`; heartbeats count)
+for `darwinRelay.topicSilent.for` (10m) while another topic read some, outside
+`topicSilent.quietHoursUtc` (02:00-03:00 UTC, the nightly gap; equal `start`
+and `end` turn that off). The feed is up, so nothing is stale yet: this is
+the early sign that one of the two topics ([darwin-topics.md](darwin-topics.md))
+has paused. It is a plain warning with no `ntfy_priority` and no
+`notify: external`: the old topic was silent for three days and may be
+flaky, so it must not page. It stays quiet when every topic is silent (that
+is [DistantSignalDarwinFeedSilent](#distantsignaldarwinfeedsilent) and
+[DistantSignalDarwinPushPortStale](#distantsignaldarwinpushportstale)), when
+the relay is absent, and for a deployment that reads one topic. A pause
+under about 25 minutes does not fire it, except that a topic that was
+already silent before a relay restart fires about 10.5 minutes after the
+restart rather than after 25 (it really is silent).
+
+The quiet window covers pauses that end by about 02:55 UTC; one running
+past that fires at about 03:10. Every one-topic silence outside
+02:00-03:00 UTC seen since the second topic was added on 2026-12-14 was a
+real long outage (the JSON topic dead from about 19:55 on 12-14 to about
+02:05 on 12-15, and again from 02:05 to about 16:10 on 12-16), and both
+would have fired as true positives.
+
+It reads the records counter, not the last-message gauge, on purpose: the
+relay registers the counter at 0 for every outcome of every topic when it
+starts, but `last_message_timestamp_seconds{topic}` and `last_sequence{topic}`
+exist only after a topic's first message. A topic that stays dead across a
+relay restart or a deploy therefore keeps firing here instead of resolving
+for lack of a series.
+
+**Steady state:** a dead old topic beside a healthy new one nags as this
+warning until the old topic speaks again (or is removed from
+`darwinRelay.kafka.topics`). That is by design and nothing pages. One topic
+going quiet is not an outage while the other flows, in either direction: the
+two topics deliver the same stream, and the writer's Darwin-timestamp guards
+make either enough. It matters because the redundancy is gone until the
+topic returns.
+
+1. `increase(distant_signal_darwin_relay_records_total{topic}[15m])` by
+   `outcome`, `time() - distant_signal_darwin_relay_last_message_timestamp_seconds{topic}`
+   (absent after a restart until the topic speaks) and
+   `distant_signal_darwin_relay_consumer_lag{topic}`: lag 0 and no records is
+   a quiet topic; lag growing is the relay behind it.
+2. `distant_signal_darwin_relay_stalled{topic}` and `stalls_total{topic}`:
+   the stall watchdog's view of the same topic
+   ([DistantSignalDarwinRelayStalled](#distantsignaldarwinrelaystalled) needs
+   every topic stalled).
+3. `kubectl logs deploy/distant-signal-darwin-relay`: the topic's `STALLED`
+   lines, a decode problem (`records_total{topic,outcome}` all `malformed` or
+   `xml` for it counts as records, so check it separately), or an assignment
+   loss.
+4. The Rail Data Marketplace portal: whether that topic's feed has an
+   incident or its subscription changed. A topic that stays silent for days
+   while the other flows can be left, or removed from
+   `darwinRelay.kafka.topics`.
+
+### DistantSignalDarwinTopicsDiverged
+
+The topics' newest `PushPortSequence` (`last_sequence{topic}`, comparable
+across topics: both carry the same source sequence) differ by more than
+`darwinRelay.topicsDiverged.maxSequenceGap` (1000; recorded as
+`distant_signal:darwin_topics_sequence_gap:range`) for 30m while the OLDEST
+topic's newest message is under `topicsDiverged.seconds` (15 min) old. With
+both topics flowing the gap was 0-9 on the first full day, so a gap this size
+with both current means one topic is lagging behind the other, not pausing: a
+pause is
+[DistantSignalDarwinTopicSilent](#distantsignaldarwintopicsilent). A topic
+that is replaying a backlog (a newly added topic reads its whole retention)
+also has old message times, so it does not fire this however long the replay
+takes. It has no quiet window: the nightly gap silences every topic, which
+ends the freshness condition. The series exist only after each topic's first
+message, so right after a relay restart it is quiet until both have spoken.
+The gap threshold is untested against a real lagging feed: tune
+`maxSequenceGap` once one is seen.
+
+**Severity `info`** is delivered to the `alert-bringer` receiver and repeated
+daily (`repeat_interval: 1d`), as the chart's other info alerts are
+(`DistantSignalDatabaseLarge`, `DistantSignalLLMSpendEstimateBlind`). The
+only inhibit rule that mutes info is a warning with the same alertname and
+namespace. To make it a warning instead, set
+`darwinRelay.topicsDiverged.severity: warning`.
+
+It sees lag only: a topic that drops some messages still advances to current
+sequences, so drops show in `sequence_gaps_total{topic}` and
+`sequence_missed_total{topic}`, not here.
+
+1. `distant_signal:darwin_topics_sequence_gap:range` and which `topic` is
+   behind (`last_sequence{topic}`); `sequence_gaps_total{topic}` and
+   `sequence_missed_total{topic}` rising on the behind topic mean it skips
+   messages; `sequence_regressions_total` rising means a replay or a reset
+   at the source.
+2. `consumer_lag{topic}` and `records_total{topic,outcome}` for it; the
+   relay's log for decode WARNs on that topic.
 
 ### DistantSignalDarwinOffsetReset
 
