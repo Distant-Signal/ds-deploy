@@ -1909,18 +1909,21 @@ spec:
         {{- end }}
     {{- end }}
     {{- if $darwinOn }}
-    {{- with $rule.darwinRelay.stalled }}
+    {{- $dr := $rule.darwinRelay }}
     {{- /*
-    The stall watchdog's gauge (DS-911), in a group of its own: the
-    darwin-relay group's payload is near the 4096-byte limit. The gauge is
-    registered at 0 and stays 0 while darwinRelay.stallWatchdog.mode is off,
-    so the alert is inert until the watchdog is switched on. One series
-    per topic (darwinRelay.kafka.topics): `min`, so it fires only when
-    EVERY topic is stalled, as the relay's rebuild gate does. A permanently
-    silent old topic beside a healthy new one must not page forever.
+    The stall watchdog's gauge (DS-911) and the per-topic alerts, in a group
+    of their own: the darwin-relay group's payload is near the 4096-byte
+    limit. The gauge is registered at 0 and stays 0 while
+    darwinRelay.stallWatchdog.mode is off, so the alert is inert until the
+    watchdog is switched on. One series per topic
+    (darwinRelay.kafka.topics): `min`, so it fires only when EVERY topic is
+    stalled, as the relay's rebuild gate does. A permanently silent old topic
+    beside a healthy new one must not page forever.
     */}}
+    {{- if or $dr.stalled $dr.topicSilent.enabled $dr.topicsDiverged.enabled }}
     - name: distant-signal.darwin-relay-watchdog
       rules:
+        {{- with $dr.stalled }}
         - alert: DistantSignalDarwinRelayStalled
           expr: |
             min by (namespace) (distant_signal_darwin_relay_stalled{namespace="{{ $ns }}"}) == 1
@@ -1934,6 +1937,81 @@ spec:
             summary: "darwin-relay has seen no Push Port record for longer than its stall limit"
             description: "Every topic is stalled: silent upstream or the Kafka consumer is wedged. Check the relay's log for its STALLED lines."
             runbook_url: {{ printf "%s#distantsignaldarwinrelaystalled" $runbook | quote }}
+        {{- end }}
+        {{- with $dr.topicSilent }}
+        {{- if .enabled }}
+        {{- /*
+        One Kafka topic silent while another flows (the old and the new
+        Push Port topics pause at different times). It reads the records
+        counter, which the relay registers at 0 for every outcome of every
+        topic read when it starts: the per-topic gauges (last message time,
+        last sequence) appear only on a topic's first message, so a topic
+        that stays dead across a relay restart would have no series and an
+        alert on them would resolve and never fire again. The recorded
+        series is the records read per topic over `seconds`; the guard is
+        the same sum over every topic, positive only while some topic
+        flows, so when every topic is silent this stays quiet and
+        DistantSignalDarwinFeedSilent is the alert; with one topic there is
+        no other to flow, so it never fires. Quiet window as PushPortStale.
+        No ntfy_priority and no notify: a topic may be flaky; this does not page.
+        */}}
+        - record: distant_signal:darwin_topic_records:increase
+          expr: |
+            sum by (namespace, topic) (increase(distant_signal_darwin_relay_records_total{namespace="{{ $ns }}"}[{{ .seconds }}s]))
+        - alert: DistantSignalDarwinTopicSilent
+          expr: |
+            distant_signal:darwin_topic_records:increase == 0
+            and on(namespace) sum by (namespace) (distant_signal:darwin_topic_records:increase) > 0
+            {{- $q := .quietHoursUtc | default dict }}
+            {{- if lt (int ($q.start | default 0)) (int ($q.end | default 0)) }}
+            and on() (hour() < {{ int $q.start }} or hour() >= {{ int $q.end }})
+            {{- end }}
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "Darwin topic {{ "{{ $labels.topic }}" }} read no record for {{ .seconds }}s"
+            description: "Another Push Port topic is flowing, so the feed is up: only this topic stalled. Check the relay's log and the RDM portal."
+            runbook_url: {{ printf "%s#distantsignaldarwintopicsilent" $runbook | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with $dr.topicsDiverged }}
+        {{- if .enabled }}
+        {{- /*
+        Both topics carry the same PushPortSequence, so while both flow
+        their newest sequences stay within a few messages (0-9 over the first
+        day with two topics). A gap of more than `maxSequenceGap` for `for`
+        while the OLDEST topic's newest message is under `seconds` old (so
+        neither topic is paused or replaying a backlog) means one topic is
+        lagging behind the other (a topic that drops some messages still
+        advances to current sequences: sequence_gaps_total and
+        sequence_missed_total show drops). Silent topics are
+        DarwinTopicSilent's; the nightly gap ends the freshness condition, so
+        there is no quiet window of its own. The gap is recorded to keep the
+        alert under the expression limit.
+        */}}
+        - record: distant_signal:darwin_topics_sequence_gap:range
+          expr: |
+            max by (namespace) (distant_signal_darwin_relay_last_sequence{namespace="{{ $ns }}"}) - min by (namespace) (distant_signal_darwin_relay_last_sequence{namespace="{{ $ns }}"})
+        - alert: DistantSignalDarwinTopicsDiverged
+          expr: |
+            distant_signal:darwin_topics_sequence_gap:range > {{ .maxSequenceGap }}
+            and on(namespace) time() - min by (namespace) (distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="{{ $ns }}"}) < {{ .seconds }}
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "Darwin topics' newest sequences differ by {{ "{{ $value }}" }}"
+            description: "Both topics flow but one is over {{ .maxSequenceGap }} messages behind the other: it lags."
+            runbook_url: {{ printf "%s#distantsignaldarwintopicsdiverged" $runbook | quote }}
+        {{- end }}
+        {{- end }}
     {{- end }}
     {{- end }}
     {{- if or $poolTimeoutsOn $directWritesOn }}

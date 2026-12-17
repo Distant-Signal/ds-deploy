@@ -1,0 +1,270 @@
+# promtool unit tests for the per-topic darwin-relay alerts (DistantSignalDarwinTopicSilent
+# and DistantSignalDarwinTopicsDiverged, in the darwin-relay-watchdog group; see
+# recorded-alerts.yaml's header for how rules.yaml is rendered). Time starts at
+# the epoch, so eval_time 5h is 05:00 UTC. TopicSilent reads the records counter
+# (document outcome here; the relay registers every outcome at 0 per topic when it
+# starts, so a topic that never speaks has a flat series), a flowing topic's
+# counter climbs 60 a minute ('0+60x...') and a silent one holds its value.
+# '_' is a missing sample: the series starts when the relay (re)starts.
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  # The old topic stops at 05:00 while the new one flows: nothing read for 15m from 05:15, fires 10m later, naming the old topic only.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_darwin_relay_records_total{namespace="distant-signal", topic="old-JSON", outcome="document"}'
+        values: '0+60x300 18000x300'
+      - series: 'distant_signal_darwin_relay_records_total{namespace="distant-signal", topic="new", outcome="document"}'
+        values: '0+60x600'
+    alert_rule_test:
+      - eval_time: 5h10m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+      - eval_time: 5h20m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+      - eval_time: 5h30m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, topic: old-JSON}
+            exp_annotations:
+              summary: Darwin topic old-JSON read no record for 900s
+              description: "Another Push Port topic is flowing, so the feed is up: only this topic stalled. Check the relay's log and the RDM portal."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwintopicsilent
+
+  # Both topics stop at 05:00: no topic flows, so this never fires (FeedSilent's job).
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_darwin_relay_records_total{namespace="distant-signal", topic="old-JSON", outcome="document"}'
+        values: '0+60x300 18000x300'
+      - series: 'distant_signal_darwin_relay_records_total{namespace="distant-signal", topic="new", outcome="document"}'
+        values: '0+60x300 18000x300'
+    alert_rule_test:
+      - eval_time: 5h30m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+      - eval_time: 5h59m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+
+  # The old topic stops at 01:30 and is still silent after the nightly gap: nothing in 02:00-03:00 UTC (pending restarts at 03:00), fires 10m after.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_darwin_relay_records_total{namespace="distant-signal", topic="old-JSON", outcome="document"}'
+        values: '0+60x90 5400x300'
+      - series: 'distant_signal_darwin_relay_records_total{namespace="distant-signal", topic="new", outcome="document"}'
+        values: '0+60x400'
+    alert_rule_test:
+      - eval_time: 1h50m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+      - eval_time: 2h30m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+      - eval_time: 2h59m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+      - eval_time: 3h5m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+      - eval_time: 3h15m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, topic: old-JSON}
+            exp_annotations:
+              summary: Darwin topic old-JSON read no record for 900s
+              description: "Another Push Port topic is flowing, so the feed is up: only this topic stalled. Check the relay's log and the RDM portal."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwintopicsilent
+
+  # A 10-minute pause at 05:00 (a 15m window still sees records): never fires.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_darwin_relay_records_total{namespace="distant-signal", topic="old-JSON", outcome="document"}'
+        values: '0+60x300 18000x10 18660+60x290'
+      - series: 'distant_signal_darwin_relay_records_total{namespace="distant-signal", topic="new", outcome="document"}'
+        values: '0+60x600'
+    alert_rule_test:
+      - eval_time: 5h10m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+      - eval_time: 5h20m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+      - eval_time: 5h40m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+
+  # One topic configured, silent from 05:00: no other topic flows, never fires.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_darwin_relay_records_total{namespace="distant-signal", topic="only", outcome="document"}'
+        values: '0+60x300 18000x300'
+    alert_rule_test:
+      - eval_time: 5h30m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+      - eval_time: 5h55m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+
+  # The old topic recovers at 05:41: the alert clears.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_darwin_relay_records_total{namespace="distant-signal", topic="old-JSON", outcome="document"}'
+        values: '0+60x300 18000x40 20400+60x260'
+      - series: 'distant_signal_darwin_relay_records_total{namespace="distant-signal", topic="new", outcome="document"}'
+        values: '0+60x600'
+    alert_rule_test:
+      - eval_time: 5h35m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, topic: old-JSON}
+            exp_annotations:
+              summary: Darwin topic old-JSON read no record for 900s
+              description: "Another Push Port topic is flowing, so the feed is up: only this topic stalled. Check the relay's log and the RDM portal."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwintopicsilent
+      - eval_time: 5h50m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+
+  # The relay restarts at 05:00 and the old topic is still dead: its per-topic gauges (last message time, last sequence) do not exist, only the records counter registered at 0. It still fires, 10m after the first window with both samples.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_darwin_relay_records_total{namespace="distant-signal", topic="old-JSON", outcome="document"}'
+        values: '_x300 0x300'
+      - series: 'distant_signal_darwin_relay_records_total{namespace="distant-signal", topic="new", outcome="document"}'
+        values: '_x300 0+60x300'
+    alert_rule_test:
+      - eval_time: 5h5m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+      - eval_time: 5h30m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, topic: old-JSON}
+            exp_annotations:
+              summary: Darwin topic old-JSON read no record for 900s
+              description: "Another Push Port topic is flowing, so the feed is up: only this topic stalled. Check the relay's log and the RDM portal."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwintopicsilent
+
+  # A fresh restart at 05:00 with BOTH topics healthy: never fires.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_darwin_relay_records_total{namespace="distant-signal", topic="old-JSON", outcome="document"}'
+        values: '_x300 0+60x300'
+      - series: 'distant_signal_darwin_relay_records_total{namespace="distant-signal", topic="new", outcome="document"}'
+        values: '_x300 0+60x300'
+    alert_rule_test:
+      - eval_time: 5h1m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+      - eval_time: 5h10m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+      - eval_time: 5h30m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+      - eval_time: 5h50m
+        alertname: DistantSignalDarwinTopicSilent
+        exp_alerts: []
+
+  # Both topics flow from 05:00 but the old one's sequence trails by 2000 (over 1000): fires 30m later. Before 05:00 the two agree.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="distant-signal", topic="old-JSON"}'
+        values: '0+60x600'
+      - series: 'distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="distant-signal", topic="new"}'
+        values: '0+60x600'
+      - series: 'distant_signal_darwin_relay_last_sequence{namespace="distant-signal", topic="old-JSON"}'
+        values: '5000+10x300 6010+10x300'
+      - series: 'distant_signal_darwin_relay_last_sequence{namespace="distant-signal", topic="new"}'
+        values: '5000+10x600'
+    alert_rule_test:
+      - eval_time: 4h50m
+        alertname: DistantSignalDarwinTopicsDiverged
+        exp_alerts: []
+      - eval_time: 5h35m
+        alertname: DistantSignalDarwinTopicsDiverged
+        exp_alerts:
+          - exp_labels: {severity: info, namespace: distant-signal}
+            exp_annotations:
+              summary: Darwin topics' newest sequences differ by 2000
+              description: "Both topics flow but one is over 1000 messages behind the other: it lags."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwintopicsdiverged
+
+  # A gap of 500, a single topic and a silent topic (its newest message is over 15m old) never fire.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="distant-signal", topic="a"}'
+        values: '0+60x600'
+      - series: 'distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="distant-signal", topic="b"}'
+        values: '0+60x300 18000x300'
+      - series: 'distant_signal_darwin_relay_last_sequence{namespace="distant-signal", topic="a"}'
+        values: '10000+10x600'
+      - series: 'distant_signal_darwin_relay_last_sequence{namespace="distant-signal", topic="b"}'
+        values: '9500+10x300 12500x300'
+    alert_rule_test:
+      - eval_time: 5h20m
+        alertname: DistantSignalDarwinTopicsDiverged
+        exp_alerts: []
+      - eval_time: 5h59m
+        alertname: DistantSignalDarwinTopicsDiverged
+        exp_alerts: []
+
+  # Single topic: one series, gap 0.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="distant-signal", topic="only"}'
+        values: '0+60x600'
+      - series: 'distant_signal_darwin_relay_last_sequence{namespace="distant-signal", topic="only"}'
+        values: '0+10x600'
+    alert_rule_test:
+      - eval_time: 5h30m
+        alertname: DistantSignalDarwinTopicsDiverged
+        exp_alerts: []
+
+  # The new topic replays a backlog for hours (its sequence advances, but the messages' own times are old: age over 15m): never fires, however long the replay.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="distant-signal", topic="old-JSON"}'
+        values: '0+60x600'
+      - series: 'distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="distant-signal", topic="new"}'
+        values: '0+20x600'
+      - series: 'distant_signal_darwin_relay_last_sequence{namespace="distant-signal", topic="old-JSON"}'
+        values: '10000+10x600'
+      - series: 'distant_signal_darwin_relay_last_sequence{namespace="distant-signal", topic="new"}'
+        values: '5000+10x600'
+    alert_rule_test:
+      - eval_time: 5h20m
+        alertname: DistantSignalDarwinTopicsDiverged
+        exp_alerts: []
+      - eval_time: 5h50m
+        alertname: DistantSignalDarwinTopicsDiverged
+        exp_alerts: []
+      - eval_time: 9h30m
+        alertname: DistantSignalDarwinTopicsDiverged
+        exp_alerts: []
+
+  # A diverged pair fires while both flow; the nightly gap (both stop at 02:10) ends the freshness condition and nothing fires through 03:00.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="distant-signal", topic="a"}'
+        values: '0+60x130 7800x400'
+      - series: 'distant_signal_darwin_relay_last_message_timestamp_seconds{namespace="distant-signal", topic="b"}'
+        values: '0+60x130 7800x400'
+      - series: 'distant_signal_darwin_relay_last_sequence{namespace="distant-signal", topic="a"}'
+        values: '5000+10x130 6300x400'
+      - series: 'distant_signal_darwin_relay_last_sequence{namespace="distant-signal", topic="b"}'
+        values: '0+10x130 1300x400'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: DistantSignalDarwinTopicsDiverged
+        exp_alerts:
+          - exp_labels: {severity: info, namespace: distant-signal}
+            exp_annotations:
+              summary: Darwin topics' newest sequences differ by 5000
+              description: "Both topics flow but one is over 1000 messages behind the other: it lags."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwintopicsdiverged
+      - eval_time: 2h30m
+        alertname: DistantSignalDarwinTopicsDiverged
+        exp_alerts: []

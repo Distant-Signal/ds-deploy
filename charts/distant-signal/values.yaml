@@ -1630,7 +1630,7 @@ api:
     # -- The build tag (`build.<run id>-<commit>`), bumped with `digest` by
     # Renovate's ds-images group (renovate.json5). Empty means "use the
     # chart's appVersion".
-    tag: "build.49961145464-a63a74fcff1c0e56713d97339338acc5bb4cb600"
+    tag: "build.50058934654-a6c70d16aa5c19488c2289d2ef6e7e762a02d8d3"
     # -- Exact content digest (sha256:<64 hex chars>) of the pinned build.
     # When set, `distant-signal.image` (templates/_helpers.tpl) renders
     # `<repository>@<digest>`, ignoring `tag`/`appVersion` entirely --
@@ -1643,7 +1643,7 @@ api:
     # (repo split spec §5.4): ds-images for the services, ds-core for
     # ds-migrate. To hold one service back, revert its tag and digest in a
     # PR. Empty falls back to tag/appVersion.
-    digest: "sha256:a3e2fa1d41d3a2b6130dbf99824cbe6fcd094cc3302bc67e5b6da40d4e1e79ee"
+    digest: "sha256:731f2bc7877cb74ff1c88524dde66f08b55718ca421f41be282fd1c8d117ad85"
     # -- The repository this image is built from, as its
     # `org.opencontainers.image.source` label says: the api's
     # `/public/version` lists it (AGPL-3.0 §13), and release-order.py
@@ -7174,6 +7174,20 @@ metrics:
     # kind for darwinRelay.stallWatchdog.minutes (quietMinutes in its nightly
     # window). Inert while the watchdog's mode is off (the gauge stays 0). In
     # its own group, distant-signal.darwin-relay-watchdog.
+    #
+    # DistantSignalDarwinTopicSilent (same group): ONE Push Port topic read
+    # no record at all (distant_signal_darwin_relay_records_total{topic}, any
+    # outcome, registered at 0 per topic at relay start) over `seconds` for
+    # `for` while another topic did, outside quietHoursUtc. When every topic
+    # is silent it stays quiet (FeedSilent's job); with one topic it never
+    # fires. A topic that stays dead keeps it firing, also across relay
+    # restarts. Not paged: no labels, no notify.
+    #
+    # DistantSignalDarwinTopicsDiverged (same group): the topics' newest
+    # sequence numbers (last_sequence{topic}, the same PushPortSequence on
+    # both) differ by more than maxSequenceGap for `for` while the oldest
+    # topic's newest message is under `seconds` old (neither is paused or
+    # replaying a backlog), so it has no quiet window of its own.
     darwinRelay:
       enabled: true
       stale:
@@ -7227,6 +7241,22 @@ metrics:
       stalled:
         for: 5m
         severity: warning
+      topicSilent:
+        enabled: true
+        seconds: 900
+        for: 10m
+        severity: warning
+        # UTC hours [start, end) in which it never fires (the nightly gap).
+        # Equal start and end disable the quiet window.
+        quietHoursUtc:
+          start: 2
+          end: 3
+      topicsDiverged:
+        enabled: true
+        maxSequenceGap: 1000
+        seconds: 900
+        for: 30m
+        severity: info
     # DistantSignalDbPoolAcquireTimeouts: a component's Postgres pool timed
     # out handing out a connection (distant_signal_db_pool_acquire_timeouts_total,
     # ds_store::pool) within `window`. Counted only for acquires through

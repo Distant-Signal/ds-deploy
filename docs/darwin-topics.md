@@ -92,6 +92,25 @@ once:
 topic beside a healthy new one does not page. `DistantSignalDarwinPushPortStale`
 and `DistantSignalDarwinFeedSilent` use the newest message across topics.
 
+## What to watch
+
+- `DistantSignalDarwinTopicSilent` (warning, not paged): one topic has had no
+  record for 15 minutes (10 more to fire) while the other flows, outside the
+  02:00-03:00 UTC gap, also after a relay restart. A dead old topic nags as
+  this warning until it speaks again, by design. Either topic going quiet is
+  not an outage while the other flows, but the redundancy is gone; see its
+  [runbook](alerts.md#distantsignaldarwintopicsilent). It stays quiet when
+  both are silent (FeedSilent's) and with one topic configured.
+- `DistantSignalDarwinTopicsDiverged` (info): both topics flow but their
+  newest `last_sequence` differ by over 1000 for 30 minutes (normally 0-9)
+  while both are current: one topic lags the other (a pause or a replay does not
+  fire it; drops show in `sequence_gaps_total`);
+  [runbook](alerts.md#distantsignaldarwintopicsdiverged).
+- Per topic, by hand: `time() - last_message_timestamp_seconds{topic}`,
+  `silence_seconds{topic}`, `consumer_lag{topic}`, `stalled{topic}`,
+  `records_total{topic,outcome}`, `last_sequence{topic}` and
+  `sequence_gaps_total{topic}`.
+
 ## Checks after applying
 
 - the relay is Ready on the intended image (the Deployment is `Recreate`, one
