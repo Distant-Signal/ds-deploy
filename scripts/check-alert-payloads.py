@@ -149,6 +149,8 @@ RENDER_FLAGS = [
     # DistantSignalIngestWriterDown; with loops, DistantSignalWriterLoopStale
     # and DistantSignalWriterLoopUnowned.
     "ingestWriter.enabled=true",
+    # Off by default; DistantSignalTrustMovementsStale reads the recorded freshness age.
+    "metrics.prometheusRule.trustMovementsStale.enabled=true",
     "ingestWriter.loops.enabled=true",
     # A transit network (its producer's alerts and the DistantSignalPollerStale
     # rules of its two loops), with its Redis user and its stream applied.

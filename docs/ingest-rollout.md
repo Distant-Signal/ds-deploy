@@ -22,6 +22,18 @@ That includes an image bump of any of them, a change to their values, and
 a Redis restart, since every one of them depends on Redis. The deploy notes
 of a ds-deploy PR say whether it rolls pods. When in doubt, run it.
 
+## Order for the trust-movements marker
+
+trust-consumer records the `trust-movements` `ingest_freshness` row from
+the ds-ingest build `49866521650` on. Its Postgres role needs the grant ds-core
+v0.22.4 added (`postgres-grants.sql`, applied by the chart's roles job), so
+the grants go first: the chart that vendors v0.22.4 and its roles job must
+have completed before this image rolls. A consumer that rolls without the
+grant keeps applying movements and counts
+`trust_consumer_errors_total{operation="record_freshness"}`. Enable
+`trustMovementsStale` (docs/alerts.md) only after the row is present and
+moving.
+
 ## How
 
 From a machine that can reach the cluster's Prometheus (for example

@@ -402,6 +402,40 @@ fills the gap; one that stays silent past the retention loses them.
 - Overnight quiet is excluded by the hours; a real overnight outage shows
   at 05:00 UTC.
 
+### DistantSignalTrustMovementsStale
+
+The `trust-movements` `ingest_freshness` row is over
+`trustMovementsStale.maxAgeSeconds` (600) old for `for` (5m), between 05:00
+and 23:00 UTC (`trustMovementsStale.activeHoursUtc`). trust-consumer writes
+the row (best effort, at most every 10 s) with the time the relay published
+the movement it just applied, so the row ages when movements stop reaching
+the tracked trains. A warning, no page. Off by default
+(`trustMovementsStale.enabled: false`): enable it once
+`distant_signal_ingest_freshness_timestamp_seconds{source="trust-movements"}`
+is present and moving. It reads `distant_signal:ingest_freshness_age:seconds`,
+so it renders only with `ingestWriter.enabled` and `ingestSourceStale.enabled`
+(and `movementRelay.enabled`, the group it sits in). An absent series is
+quiet. Do not add `trust-movements` to `ingestSourceStale.maxAgeSeconds`:
+that alert ignores hours and would fire at night and in the Sunday gap.
+
+The marker is the relay's publish time, not the movement's own time: after a
+Kafka outage the relay catches up and the row reads fresh while the data is
+old. The relay's lag alerts cover that:
+[DistantSignalMovementRelayKafkaLagHigh](#distantsignalmovementrelaykafkalaghigh)
+and [DistantSignalMovementRelayNotPublishing](#distantsignalmovementrelaynotpublishing).
+
+- The Sunday gap around 02:10 UTC (TRUST is down for a few minutes) is
+  outside the window and does not fire.
+- `kubectl -n distant-signal logs deploy/distant-signal-trust-consumer`:
+  look for errors recording the marker, and check
+  `trust_consumer_errors_total{operation="record_freshness"}`. A rising
+  count while movements flow is a database grant or a database error, not a
+  stalled feed: the marker is best effort and the consumer keeps applying.
+- If the counter is flat, the relay is not publishing (see
+  [DistantSignalMovementRelayNotPublishing](#distantsignalmovementrelaynotpublishing))
+  or the consumers are not reading `movement-events` (see
+  [DistantSignalMovementLagHigh](#distantsignalmovementlaghigh)).
+
 ### DistantSignalMovementRelayNotReady
 
 No movement-relay pod has reported a confirmed Kafka partition assignment

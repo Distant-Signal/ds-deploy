@@ -42,7 +42,8 @@ so that clause fired on every rollout.
 {{- $runbookBase := trimSuffix "/" $rule.runbookBaseUrl }}
 {{- $runbook := printf "%s/docs/alerts.md" $runbookBase }}
 {{- $extraLabels := $rule.ruleLabels | default dict }}
-{{- $movementOn := and .Values.movementRelay.enabled (or $rule.movementLag.enabled $rule.movementLagGrowing.enabled $rule.streamGap.enabled $rule.deadLetter.enabled $rule.deadLetterFull.enabled ($rule.relayPublishFailing).enabled ($rule.relayNotPublishing).enabled ($rule.relayNotReady).enabled ($rule.relayKafkaLag).enabled ($rule.relayPartitionsUnassigned).enabled ($rule.redisPersistence).enabled ($rule.groupRecreated).enabled ($rule.deadLetterExpiring).enabled ($rule.longPending).enabled ($rule.parseEnvelope).enabled ($rule.trustBacklogNoLocation).enabled) }}
+{{- $trustStaleOn := and ($rule.trustMovementsStale).enabled .Values.ingestWriter.enabled ($rule.ingestSourceStale).enabled }}
+{{- $movementOn := and .Values.movementRelay.enabled (or $trustStaleOn $rule.movementLag.enabled $rule.movementLagGrowing.enabled $rule.streamGap.enabled $rule.deadLetter.enabled $rule.deadLetterFull.enabled ($rule.relayPublishFailing).enabled ($rule.relayNotPublishing).enabled ($rule.relayNotReady).enabled ($rule.relayKafkaLag).enabled ($rule.relayPartitionsUnassigned).enabled ($rule.redisPersistence).enabled ($rule.groupRecreated).enabled ($rule.deadLetterExpiring).enabled ($rule.longPending).enabled ($rule.parseEnvelope).enabled ($rule.trustBacklogNoLocation).enabled) }}
 {{- $fcwOn := and ($rule.fullCoverageWindow).enabled .Values.fullCoverageConsumer.windowedStats.enabled }}
 {{- $pipelineOn := and ($rule.schedulePipeline).enabled .Values.scheduleFeed.enabled }}
 {{- $sftpOn := and ($rule.scheduleSftp).enabled .Values.scheduleFeed.enabled .Values.scheduleFeed.sftp.enabled .Values.scheduleFeed.sftp.telemetry.enabled }}
@@ -611,6 +612,35 @@ spec:
             summary: "movement-relay has published nothing for {{ .window }}"
             description: "No TRUST movement reached movement-events in {{ .window }} during rail hours. Check its partitions, Kafka and logs."
             runbook_url: {{ printf "%s#distantsignalmovementrelaynotpublishing" $runbook | quote }}
+        {{- end }}
+        {{- end }}
+        {{- if $trustStaleOn }}
+        {{- with $rule.trustMovementsStale }}
+        {{- /*
+        The trust-movements ingest_freshness row: trust-consumer records it
+        (best effort, at most every 10 s) with the relay's publish time of
+        the movement it just applied, so it ages while TRUST data stops
+        reaching the tracked trains. It uses the recorded age
+        distant_signal:ingest_freshness_age:seconds, which renders only
+        with ingestWriter.enabled and ingestSourceStale.enabled (the gate
+        above). Not a maxAgeSeconds entry of ingestSourceStale: that
+        ignores hours and would fire in the quiet night and on Sunday's gap.
+        An absent series is quiet.
+        */}}
+        - alert: DistantSignalTrustMovementsStale
+          expr: |
+            (distant_signal:ingest_freshness_age:seconds{namespace="{{ $ns }}", source="trust-movements"} > {{ int .maxAgeSeconds }})
+            and on () (hour() >= {{ int .activeHoursUtc.start }} and hour() < {{ int .activeHoursUtc.end }})
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "No TRUST movement applied for over {{ .maxAgeSeconds }}s"
+            description: "The trust-movements marker is stale in rail hours: TRUST data is not landing. Check trust-consumer, movement-relay and Kafka."
+            runbook_url: {{ printf "%s#distantsignaltrustmovementsstale" $runbook | quote }}
         {{- end }}
         {{- end }}
         {{- with $rule.relayNotReady }}

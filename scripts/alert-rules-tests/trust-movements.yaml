@@ -1,0 +1,68 @@
+# promtool unit tests for DistantSignalTrustMovementsStale (see
+# recorded-alerts.yaml's header for how rules.yaml is rendered). The
+# trust-movements freshness age over 600s for 5m, between 05:00 and 23:00
+# UTC. The recorded age is time() minus the row's timestamp; promtool's
+# clock starts at 1970-01-01 00:00 UTC.
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  # The marker stops at 06:00 (21600 s). The age passes 600 s at 06:10 and
+  # the alert fires 5m later; it is quiet while the marker is fresh.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_ingest_freshness_timestamp_seconds{namespace="distant-signal", source="trust-movements"}'
+        values: '0+60x360 21600x240'
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: DistantSignalTrustMovementsStale
+        exp_alerts: []
+      - eval_time: 6h10m
+        alertname: DistantSignalTrustMovementsStale
+        exp_alerts: []
+      - eval_time: 6h20m
+        alertname: DistantSignalTrustMovementsStale
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, source: trust-movements}
+            exp_annotations:
+              summary: No TRUST movement applied for over 600s
+              description: "The trust-movements marker is stale in rail hours: TRUST data is not landing. Check trust-consumer, movement-relay and Kafka."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltrustmovementsstale
+
+  # Stale from 01:00 (3600 s) but outside the hours: quiet at 02:10 and
+  # 04:59, firing 5m after 05:00, and quiet again from 23:00.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_ingest_freshness_timestamp_seconds{namespace="distant-signal", source="trust-movements"}'
+        values: '0+60x60 3600x1380'
+    alert_rule_test:
+      - eval_time: 2h10m
+        alertname: DistantSignalTrustMovementsStale
+        exp_alerts: []
+      - eval_time: 4h59m
+        alertname: DistantSignalTrustMovementsStale
+        exp_alerts: []
+      - eval_time: 5h3m
+        alertname: DistantSignalTrustMovementsStale
+        exp_alerts: []
+      - eval_time: 5h6m
+        alertname: DistantSignalTrustMovementsStale
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, source: trust-movements}
+            exp_annotations:
+              summary: No TRUST movement applied for over 600s
+              description: "The trust-movements marker is stale in rail hours: TRUST data is not landing. Check trust-consumer, movement-relay and Kafka."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltrustmovementsstale
+      - eval_time: 23h
+        alertname: DistantSignalTrustMovementsStale
+        exp_alerts: []
+
+  # No trust-movements series (the marker never written): quiet, even with
+  # another source's row present and in hours.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_ingest_freshness_timestamp_seconds{namespace="distant-signal", source="incidents"}'
+        values: '0x720'
+    alert_rule_test:
+      - eval_time: 10h
+        alertname: DistantSignalTrustMovementsStale
+        exp_alerts: []
