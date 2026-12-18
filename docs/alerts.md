@@ -548,6 +548,77 @@ with `unmapped_stored_total`, and look at the raw TRUST messages for the
 missing `loc_stanox`. The counter first appears on its first drop. See
 [unmapped locations](https://github.com/Distant-Signal/ds-ingest/blob/main/docs/trust-backlog-consumer.md#unmapped-locations).
 
+### DistantSignalTrustRawBodyCaptureErrors
+
+With `trustConsumer.capturePinnedBodies` on, trust-consumer keeps the
+verbatim TRUST body of every event of a pinned train. Two background jobs
+support that: reloading the pinned set
+(`trust_consumer_errors_total{operation="reload_pinned_trains"}`) and
+repairing bodies (`operation="raw_body_repair"`: filling the bodies of pinned
+events whose row trust-backlog-consumer wrote first with `{}`). Neither stops
+a batch, so
+[DistantSignalConsumerDbCallsFailing](#distantsignalconsumerdbcallsfailing)
+leaves them out. This warning fires at `trustRawBodyCaptureErrors.minErrors`
+failures within `window`, continuously for `for`; the set reloads
+periodically, so one blip is tolerated. Persistent failure means a stale
+pinned set (new pinned trains are not captured) or bodies that are not
+repaired. With the flag off the series do not exist and this never fires.
+
+Two blind spots. Repair errors happen only on batches that hold pinned
+events, so a missing grant at a quiet time may stay under the threshold. And
+the alerts sit in the `movementRelay.enabled`-gated group (like
+`parseEnvelope` and `trustBacklogNoLocation`), so with the capture flag on and
+the relay off, reload errors go unalerted (harmless in production, where the
+relay is on).
+
+Look at, in Prometheus:
+
+- stored rate: `sum(rate(distant_signal_trust_consumer_raw_body_total{outcome="stored"}[15m]))`
+- skipped: `sum(rate(distant_signal_trust_consumer_raw_body_total{outcome="skipped_unpinned"}[15m]))`
+- pinned set size: `max(distant_signal_trust_consumer_pinned_trains)`
+- repairs: `increase(distant_signal_trust_consumer_raw_body_repaired_total[1h])`
+
+What to do: read trust-consumer's log for `raw_body_repair` and
+`reload_pinned_trains` errors. Check Postgres (an outage also fires
+DistantSignalConsumerDbCallsFailing). For `reload_pinned_trains`, the usual
+cause is a missing migration: ds-core v0.22.6's
+`20261217120000_ingest_tracked_trains_pinned`, which adds the `pinned` column
+of `ingest_active_tracked_trains`. For `raw_body_repair`, check the
+`trust_consumer` role's grants on `train_movement_events`: column-level SELECT
+on `trains_id`, `dedup_key` and `raw_body`, and UPDATE on `raw_body` (see
+[the Postgres roles](postgres-app-role.md)).
+
+### DistantSignalTrustRawBodyDropped
+
+trust-consumer did not keep the body of a pinned train's event
+(`trust_consumer_raw_body_total{outcome="oversized"|"unmapped"}` rose in
+`trustRawBodyDropped.window`). That breaks the decision of 2026-11-22 to keep
+every pinned train's TRUST bodies for the journey's lifetime, so any one
+fires (a warning). The counters count events, not messages: one oversized
+message on a train shared by N subscribers adds N. `oversized` means the body
+was over `TRUST_RAW_BODY_MAX_BYTES` (`trustConsumer.rawBodyMaxBytes`);
+`unmapped` means the payload's envelopes did not line up with the parsed
+messages (for example one envelope of an array failed to parse), so the body
+was left `{}`. With `trustConsumer.capturePinnedBodies` off the series do not
+exist and this never fires. It shares the `movementRelay.enabled`-gated group
+noted above. A drop landing before the first scrape after a pod start appears
+already at 1, which `increase()` misses.
+
+Look at the same queries as for
+[DistantSignalTrustRawBodyCaptureErrors](#distantsignaltrustrawbodycaptureerrors),
+and split the drops by outcome:
+`sum by (outcome) (increase(distant_signal_trust_consumer_raw_body_total{outcome=~"oversized|unmapped"}[1h]))`.
+
+What to do: there is no per-event log line (the capture only bumps the
+counter), so use the split above. For `oversized`, decide whether the cap is
+too low for a real message (raise `trustConsumer.rawBodyMaxBytes`) or the feed
+changed shape. For `unmapped`, look at the `parse_envelope` error counters and
+logs (see
+[DistantSignalTrustEnvelopeParseDrops](#distantsignaltrustenvelopeparsedrops))
+and for a feed shape change. Confirm the flag is the intended value. A dropped
+body is not recoverable from DS; it can only be refetched from the feed's own
+history if that is still held.
+
 ## enricher
 
 ### DistantSignalEnricherErrors

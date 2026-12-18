@@ -43,7 +43,7 @@ so that clause fired on every rollout.
 {{- $runbook := printf "%s/docs/alerts.md" $runbookBase }}
 {{- $extraLabels := $rule.ruleLabels | default dict }}
 {{- $trustStaleOn := and ($rule.trustMovementsStale).enabled .Values.ingestWriter.enabled ($rule.ingestSourceStale).enabled }}
-{{- $movementOn := and .Values.movementRelay.enabled (or $trustStaleOn $rule.movementLag.enabled $rule.movementLagGrowing.enabled $rule.streamGap.enabled $rule.deadLetter.enabled $rule.deadLetterFull.enabled ($rule.relayPublishFailing).enabled ($rule.relayNotPublishing).enabled ($rule.relayNotReady).enabled ($rule.relayKafkaLag).enabled ($rule.relayPartitionsUnassigned).enabled ($rule.redisPersistence).enabled ($rule.groupRecreated).enabled ($rule.deadLetterExpiring).enabled ($rule.longPending).enabled ($rule.parseEnvelope).enabled ($rule.trustBacklogNoLocation).enabled) }}
+{{- $movementOn := and .Values.movementRelay.enabled (or $trustStaleOn $rule.movementLag.enabled $rule.movementLagGrowing.enabled $rule.streamGap.enabled $rule.deadLetter.enabled $rule.deadLetterFull.enabled ($rule.relayPublishFailing).enabled ($rule.relayNotPublishing).enabled ($rule.relayNotReady).enabled ($rule.relayKafkaLag).enabled ($rule.relayPartitionsUnassigned).enabled ($rule.redisPersistence).enabled ($rule.groupRecreated).enabled ($rule.deadLetterExpiring).enabled ($rule.longPending).enabled ($rule.parseEnvelope).enabled ($rule.trustBacklogNoLocation).enabled ($rule.trustRawBodyCaptureErrors).enabled ($rule.trustRawBodyDropped).enabled) }}
 {{- $fcwOn := and ($rule.fullCoverageWindow).enabled .Values.fullCoverageConsumer.windowedStats.enabled }}
 {{- $pipelineOn := and ($rule.schedulePipeline).enabled .Values.scheduleFeed.enabled }}
 {{- $sftpOn := and ($rule.scheduleSftp).enabled .Values.scheduleFeed.enabled .Values.scheduleFeed.sftp.enabled .Values.scheduleFeed.sftp.telemetry.enabled }}
@@ -894,6 +894,55 @@ spec:
             summary: "trust-backlog-consumer is dropping movements with no location"
             description: "Over {{ .ratio }} of the movements handled in {{ .window }} had no STANOX and were dropped. A trickle is normal; a steady share means the feed changed."
             runbook_url: {{ printf "%s#distantsignaltrustbacklognolocationdrops" $runbook | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with $rule.trustRawBodyCaptureErrors }}
+        {{- if .enabled }}
+        {{- /*
+        ds-ingest PR #62: while trustConsumer.capturePinnedBodies is on,
+        trust-consumer keeps the verbatim body of a pinned train's
+        movements. Reloading the pinned set and repairing bodies are
+        periodic and never stop a batch, so consumerDbErrors leaves them
+        out; a few failures in a row are a blip. The counter is registered
+        at 0 only with the flag on, so with it off nothing is selected and
+        the alert never fires. A signal, not a page.
+        */}}
+        - alert: DistantSignalTrustRawBodyCaptureErrors
+          expr: |
+            sum by (namespace) (increase(distant_signal_trust_consumer_errors_total{namespace="{{ $ns }}", operation=~"raw_body_repair|reload_pinned_trains"}[{{ .window }}])) >= {{ .minErrors }}
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "trust-consumer keeps failing its raw-body capture upkeep"
+            description: "{{ "{{ $value | humanize }}" }} failures in {{ .window }}, for {{ .for }}: the pinned set may be stale or bodies unrepaired. Check the consumer's log."
+            runbook_url: {{ printf "%s#distantsignaltrustrawbodycaptureerrors" $runbook | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with $rule.trustRawBodyDropped }}
+        {{- if .enabled }}
+        {{- /*
+        A pinned train's TRUST body is kept for the journey's lifetime
+        (decision 2026-11-22): outcome oversized (over
+        TRUST_RAW_BODY_MAX_BYTES) or unmapped was not kept. Each is a hole
+        in what was promised, so any one fires. Absent with the flag off.
+        */}}
+        - alert: DistantSignalTrustRawBodyDropped
+          expr: |
+            sum by (namespace) (increase(distant_signal_trust_consumer_raw_body_total{namespace="{{ $ns }}", outcome=~"oversized|unmapped"}[{{ .window }}])) > {{ .threshold }}
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "trust-consumer did not keep a pinned train's TRUST body"
+            description: "Events with no body kept in {{ .window }}: {{ "{{ $value | humanize }}" }} (oversized or unmapped). Check the size cap and parse errors."
+            runbook_url: {{ printf "%s#distantsignaltrustrawbodydropped" $runbook | quote }}
         {{- end }}
         {{- end }}
     {{- end }}
