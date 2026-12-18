@@ -5871,10 +5871,10 @@ scheduleFeed:
     progressStallSecs: 1800
     image:
       repository: ghcr.io/distant-signal/images/schedule-ingest
-      tag: "build.47406327064-5231dca19a8894a40519770fb4d580c6b76abd79"
+      tag: "build.50211368187-76308d5b8adf728165e0b99cf4dd51820d172c74"
       # -- Content digest override. See api.image.digest's own comment above
       # for the full rationale; same shape here.
-      digest: "sha256:6e0e7dbe1ed1e973821c40d45df955c41ec056e59cf5de74140ab2a4c922be2d"
+      digest: "sha256:513bb63f972068ea4a815cd1c235c2110cb95768a4ef437cc0bb6b7f2d661965"
       # -- Source repository. See api.image.source.
       source: https://github.com/Distant-Signal/ds-api
       pullPolicy: IfNotPresent
@@ -6156,10 +6156,10 @@ scheduleFeed:
     progressStallSecs: 7200
     image:
       repository: ghcr.io/distant-signal/images/schedule-reference
-      tag: "build.47406327064-5231dca19a8894a40519770fb4d580c6b76abd79"
+      tag: "build.50211368187-76308d5b8adf728165e0b99cf4dd51820d172c74"
       # -- Content digest override. See api.image.digest's own comment above
       # for the full rationale; same shape here.
-      digest: "sha256:6dd956cbfa8684f3fce0abb28911f52aaf854e46e6b6ce9a38ac757fdbc5a937"
+      digest: "sha256:45c52b80f980cca5d60b9c43a41c3c3a810706351dda7f14c9bc3aa8ff908216"
       # -- Source repository. See api.image.source.
       source: https://github.com/Distant-Signal/ds-api
       pullPolicy: IfNotPresent
