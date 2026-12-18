@@ -34,6 +34,35 @@ grant keeps applying movements and counts
 `trustMovementsStale` (docs/alerts.md) only after the row is present and
 moving.
 
+## Verbatim TRUST bodies of pinned trains
+
+From the ds-ingest build `50209570331` (ds-core v0.22.6), trust-consumer can
+store each TRUST message's verbatim body in
+`train_movement_events.raw_body` for events of pinned trains (ds-ingest's
+docs/trust-consumer.md, "Verbatim bodies of pinned trains"). It is off:
+`trustConsumer.capturePinnedBodies` is `false`, and
+`trustConsumer.rawBodyMaxBytes` (16384) caps one stored body; a larger one
+stays `{}` and counts as `oversized`.
+
+Order: the migration `20261217120000_ingest_tracked_trains_pinned` and the
+`trust_consumer` column grants (SELECT `trains_id`, `dedup_key`, `raw_body`;
+UPDATE `raw_body` on `train_movement_events`) come with ds-core v0.22.6, which
+the chart's migrate hook Job and roles job apply before the pods roll. Enable
+the flag only after that chart is deployed.
+
+Sizing: about 40 KiB per pinned train per run, so 100 pinned trains is about
+4 MB a day. Count the real pinned trains first, then set the value in
+Ranma-Config. The migration is expand-only, so rolling the ds-ingest images
+back after it is safe, and turning the flag off stops new captures.
+
+Watch after enabling:
+
+- `trust_consumer_raw_body_total{outcome}`: captured, oversized and the other
+  outcomes; a rising `oversized` means `rawBodyMaxBytes` is too low.
+- `trust_consumer_pinned_trains`: the pinned-train count the consumer holds.
+- `trust_consumer_errors_total{operation="raw_body_repair"}` and
+  `{operation="reload_pinned_trains"}`: both should stay flat.
+
 ## How
 
 From a machine that can reach the cluster's Prometheus (for example
