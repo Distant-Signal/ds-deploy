@@ -1630,7 +1630,7 @@ api:
     # -- The build tag (`build.<run id>-<commit>`), bumped with `digest` by
     # Renovate's ds-images group (renovate.json5). Empty means "use the
     # chart's appVersion".
-    tag: "build.50058934654-a6c70d16aa5c19488c2289d2ef6e7e762a02d8d3"
+    tag: "build.50211368187-76308d5b8adf728165e0b99cf4dd51820d172c74"
     # -- Exact content digest (sha256:<64 hex chars>) of the pinned build.
     # When set, `distant-signal.image` (templates/_helpers.tpl) renders
     # `<repository>@<digest>`, ignoring `tag`/`appVersion` entirely --
@@ -1643,7 +1643,7 @@ api:
     # (repo split spec §5.4): ds-images for the services, ds-core for
     # ds-migrate. To hold one service back, revert its tag and digest in a
     # PR. Empty falls back to tag/appVersion.
-    digest: "sha256:731f2bc7877cb74ff1c88524dde66f08b55718ca421f41be282fd1c8d117ad85"
+    digest: "sha256:d2d3b669e8954e48affe0b4cd084fb4fbffaf1899ed18c5b148daa8eb5017605"
     # -- The repository this image is built from, as its
     # `org.opencontainers.image.source` label says: the api's
     # `/public/version` lists it (AGPL-3.0 §13), and release-order.py
@@ -2671,9 +2671,9 @@ migrate:
     # vendors; release-order.py checks every pinned image was built against
     # at most this release. Renovate's ds-core group bumps both, with the
     # digest.
-    tag: v0.22.5
+    tag: v0.22.6
     # -- The release's digest (its release notes list it).
-    digest: "sha256:c5bea4bff07d35cb3222b81cb364d67f0bb16d589ecf3bbed7e646be2c834dbc"
+    digest: "sha256:266d376fa424d19fdedd1e1d8f95b0083e27bb5b85babe40d5e9736cdcee1246"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-core
     pullPolicy: IfNotPresent
@@ -2844,10 +2844,10 @@ ingestWriter:
   enabled: false
   image:
     repository: ghcr.io/distant-signal/images/ingest-writer
-    tag: "build.49866521650-ddbe9afc4da822a737e1aea733f61de0e783e801"
+    tag: "build.50209570331-d2f1b3450025f1086a1b5c9731c25f7a7afe3c0b"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:f3e475e91ce50db3828a861ce3abf21110d0fcc9644403b94bb84438827a59f4"
+    digest: "sha256:61a8d711dcd266709d1ee95d419c71409e7883283ccbc51ea37ef044cf32821a"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4334,10 +4334,10 @@ enricher:
 trustConsumer:
   image:
     repository: ghcr.io/distant-signal/images/trust-consumer
-    tag: "build.49866521650-ddbe9afc4da822a737e1aea733f61de0e783e801"
+    tag: "build.50209570331-d2f1b3450025f1086a1b5c9731c25f7a7afe3c0b"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:57c3907300a6f82f9ebab10a1e40e39b326971ffad8f4e242c5a6fbaf420728f"
+    digest: "sha256:2eb7a3e91b15e63b7838024ed7c3758cb9fb582a24c0ef2c65d87f035462ad6b"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-ingest
     pullPolicy: IfNotPresent
@@ -4445,6 +4445,16 @@ trustConsumer:
   # entirely, without a rebuild, the instant the correction itself becomes
   # the suspect (e.g. the upstream feed vendor silently fixes their bug).
   trustTimestampCorrectionEnabled: true
+  # -- Store each TRUST message's verbatim body in
+  # `train_movement_events.raw_body` for events of pinned trains (ds-ingest's
+  # docs/trust-consumer.md, "Verbatim bodies of pinned trains"). Needs ds-core
+  # v0.22.6's column grants and migration. Off by default: enable it only
+  # after sizing (docs/ingest-rollout.md, "Verbatim TRUST bodies of pinned
+  # trains").
+  capturePinnedBodies: false
+  # -- The largest body, in bytes, `capturePinnedBodies` stores; a larger one
+  # stays `{}` and is counted as `oversized`.
+  rawBodyMaxBytes: 16384
   extraEnv: []
   # The highest sustained message rate in the stack (the live TRUST
   # movement feed). Memory is the stream batches in flight plus the
@@ -6452,10 +6462,10 @@ railMcp:
 frontend:
   image:
     repository: ghcr.io/distant-signal/images/frontend
-    tag: "build.49965005113-eb577b5fcac3bd99130a20f1cbf137e4292c34e9"
+    tag: "build.50206732749-60cec4632c036a8f1daa6cd045f2c497ed458477"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:d2ae5f6fe07f1cbe46aef51e2b38e2e3cda470d9720327a7eea61a785c094d82"
+    digest: "sha256:8f347d9c72f6b192923820a8b522be507ed23297243213499b6b402e493d993f"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/distant-signal
     pullPolicy: IfNotPresent

@@ -2926,6 +2926,8 @@ falls back to (see `movementRelay`).
 | `trustConsumer.logLevel` | `info` | `RUST_LOG` value. |
 | `trustConsumer.terminationGracePeriodSeconds` | `30` | Seconds between SIGTERM and SIGKILL, to finish and XACK the batch in hand. At least 30; the render refuses less. Under Recreate a longer grace only delays the new pod, and an un-ACKed entry is replayed, so a kill costs duplicates, not data. |
 | `trustConsumer.trustTimestampCorrectionEnabled` | `true` | Kill switch for the TRUST timestamp Europe/London-mislabelling correction (`crates/common/src/trust_timestamp.rs`). |
+| `trustConsumer.capturePinnedBodies` | `false` | Store each TRUST message's verbatim body in `train_movement_events.raw_body` for events of pinned trains. Needs ds-core v0.22.6's migration and column grants. Off by default: size it first (docs/ingest-rollout.md, "Verbatim TRUST bodies of pinned trains"). |
+| `trustConsumer.rawBodyMaxBytes` | `16384` | The largest body, in bytes, `capturePinnedBodies` stores; a larger one stays `{}` and is counted as `oversized`. |
 | `trustConsumer.extraEnv` | `[]` | Extra env vars for the container. One named like a chart-set var replaces it; the rest follow the chart's own. |
 | `trustConsumer.resources` | requests `200m`/`256Mi`, limit `384Mi` | Container resource requests/limits. |
 | `trustConsumer.nodeSelector` | `{}` | Pod node selector. |

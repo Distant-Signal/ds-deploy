@@ -149,4 +149,10 @@ with trustConsumer.extraEnv, which replaces an entry of the same name.
             # above.
             - name: TRUST_TIMESTAMP_CORRECTION_ENABLED
               value: {{ .Values.trustConsumer.trustTimestampCorrectionEnabled | quote }}
+            # Verbatim bodies of pinned trains (docs/ingest-rollout.md);
+            # off by default.
+            - name: TRUST_CAPTURE_PINNED_BODIES
+              value: {{ .Values.trustConsumer.capturePinnedBodies | quote }}
+            - name: TRUST_RAW_BODY_MAX_BYTES
+              value: {{ .Values.trustConsumer.rawBodyMaxBytes | quote }}
 {{- end }}
