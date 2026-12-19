@@ -7520,6 +7520,31 @@ metrics:
       ratio: 0.01
       for: 30m
       severity: warning
+    # DistantSignalTrustRawBodyCaptureErrors: at least `minErrors` of
+    # trust-consumer's raw-body capture upkeep failures
+    # (errors_total{operation="raw_body_repair|reload_pinned_trains"}) within
+    # `window`, continuously for `for`. Neither stops a batch (so
+    # consumerDbErrors leaves them out); persistent failure means a stale
+    # pinned set or bodies not repaired. The series exist only while
+    # trustConsumer.capturePinnedBodies is on, so with it off this never
+    # fires. A warning.
+    trustRawBodyCaptureErrors:
+      enabled: true
+      window: 30m
+      minErrors: 3
+      for: 15m
+      severity: warning
+    # DistantSignalTrustRawBodyDropped: a pinned train's TRUST body was not
+    # kept (raw_body_total{outcome="oversized|unmapped"}) more than
+    # `threshold` times within `window`, which breaks "kept for the journey
+    # lifetime". Absent while trustConsumer.capturePinnedBodies is off. A
+    # warning.
+    trustRawBodyDropped:
+      enabled: true
+      window: 1h
+      threshold: 0
+      for: 0m
+      severity: warning
     # DistantSignalEnricherErrors: over `window`, more than errorRatio of an
     # LLM call site's calls failed, with at least minErrors failures.
     enricherErrors:

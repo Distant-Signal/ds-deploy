@@ -1,0 +1,153 @@
+# promtool unit tests for trust-consumer's raw-body capture alerts
+# (see recorded-alerts.yaml's header for how rules.yaml is rendered).
+# DistantSignalTrustRawBodyCaptureErrors: at least 3 failures of
+# raw_body_repair or reload_pinned_trains in 30m, for 15m.
+# DistantSignalTrustRawBodyDropped: any oversized or unmapped body in 1h.
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  # Flag off: the series do not exist, so neither alert evaluates to anything
+  # (and no absent() alert fires). Other operations are ignored.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_trust_consumer_errors_total{namespace="distant-signal", pod="tc-1", operation="db_write"}'
+        values: '0+1x120'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: DistantSignalTrustRawBodyCaptureErrors
+        exp_alerts: []
+      - eval_time: 1h
+        alertname: DistantSignalTrustRawBodyDropped
+        exp_alerts: []
+
+  # A short blip: two reload failures at minute 11, inside the 30m window at
+  # 35m and past the 15m for. increase is about 2, under the threshold of 3,
+  # so it never fires (minErrors 1 would).
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_trust_consumer_errors_total{namespace="distant-signal", pod="tc-1", operation="reload_pinned_trains"}'
+        values: '0x10 2x110'
+      - series: 'distant_signal_trust_consumer_errors_total{namespace="distant-signal", pod="tc-1", operation="raw_body_repair"}'
+        values: '0x120'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: DistantSignalTrustRawBodyCaptureErrors
+        exp_alerts: []
+
+  # Exactly the threshold: one error every 10m on a 10m scrape. Every 30m
+  # window holds three samples 20m apart, extrapolated to the window's 30m, so
+  # increase is exactly 3 and `>= 3` fires (`> 3` would not).
+  - interval: 10m
+    input_series:
+      - series: 'distant_signal_trust_consumer_errors_total{namespace="distant-signal", pod="tc-1", operation="raw_body_repair"}'
+        values: '100+1x30'
+    alert_rule_test:
+      - eval_time: 100m
+        alertname: DistantSignalTrustRawBodyCaptureErrors
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: trust-consumer keeps failing its raw-body capture upkeep
+              description: "3 failures in 30m, for 15m: the pinned set may be stale or bodies unrepaired. Check the consumer's log."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltrustrawbodycaptureerrors
+
+  # Persistent reload failures alone fire as well (the other operation of the
+  # regex).
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_trust_consumer_errors_total{namespace="distant-signal", pod="tc-1", operation="reload_pinned_trains"}'
+        values: '0x10 1+1x110'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: DistantSignalTrustRawBodyCaptureErrors
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: trust-consumer keeps failing its raw-body capture upkeep
+              description: "30 failures in 30m, for 15m: the pinned set may be stale or bodies unrepaired. Check the consumer's log."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltrustrawbodycaptureerrors
+
+  # Persistent failure: one repair error a minute from minute 10. The 30m
+  # increase passes 3 at once, so the alert is pending from minute 12 and
+  # fires after its 15m for, not before.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_trust_consumer_errors_total{namespace="distant-signal", pod="tc-1", operation="raw_body_repair"}'
+        values: '0x10 1+1x110'
+      - series: 'distant_signal_trust_consumer_errors_total{namespace="distant-signal", pod="tc-1", operation="reload_pinned_trains"}'
+        values: '0x120'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DistantSignalTrustRawBodyCaptureErrors
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: DistantSignalTrustRawBodyCaptureErrors
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: trust-consumer keeps failing its raw-body capture upkeep
+              description: "30 failures in 30m, for 15m: the pinned set may be stale or bodies unrepaired. Check the consumer's log."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltrustrawbodycaptureerrors
+
+  # Flag on and healthy: error counters flat at 0, bodies stored and skipped
+  # rising, nothing oversized or unmapped. Neither alert fires.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_trust_consumer_errors_total{namespace="distant-signal", pod="tc-1", operation="raw_body_repair"}'
+        values: '0x120'
+      - series: 'distant_signal_trust_consumer_raw_body_total{namespace="distant-signal", pod="tc-1", outcome="stored"}'
+        values: '0+5x120'
+      - series: 'distant_signal_trust_consumer_raw_body_total{namespace="distant-signal", pod="tc-1", outcome="skipped_unpinned"}'
+        values: '0+50x120'
+      - series: 'distant_signal_trust_consumer_raw_body_total{namespace="distant-signal", pod="tc-1", outcome="oversized"}'
+        values: '0x120'
+      - series: 'distant_signal_trust_consumer_raw_body_total{namespace="distant-signal", pod="tc-1", outcome="unmapped"}'
+        values: '0x120'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: DistantSignalTrustRawBodyCaptureErrors
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: DistantSignalTrustRawBodyDropped
+        exp_alerts: []
+
+  # One oversized body at minute 20 fires at once (for 0m), then resolves
+  # when it leaves the hour's window.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_trust_consumer_raw_body_total{namespace="distant-signal", pod="tc-1", outcome="oversized"}'
+        values: '0x20 1x150'
+      - series: 'distant_signal_trust_consumer_raw_body_total{namespace="distant-signal", pod="tc-1", outcome="stored"}'
+        values: '0+5x170'
+    alert_rule_test:
+      - eval_time: 19m
+        alertname: DistantSignalTrustRawBodyDropped
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: DistantSignalTrustRawBodyDropped
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: trust-consumer did not keep a pinned train's TRUST body
+              description: "Events with no body kept in 1h: 1 (oversized or unmapped). Check the size cap and parse errors."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltrustrawbodydropped
+      - eval_time: 100m
+        alertname: DistantSignalTrustRawBodyDropped
+        exp_alerts: []
+
+  # An unmapped and an oversized body on two pods are summed.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_trust_consumer_raw_body_total{namespace="distant-signal", pod="tc-1", outcome="unmapped"}'
+        values: '0x5 1x20'
+      - series: 'distant_signal_trust_consumer_raw_body_total{namespace="distant-signal", pod="tc-2", outcome="oversized"}'
+        values: '0x5 1x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DistantSignalTrustRawBodyDropped
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: trust-consumer did not keep a pinned train's TRUST body
+              description: "Events with no body kept in 1h: 2 (oversized or unmapped). Check the size cap and parse errors."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltrustrawbodydropped
