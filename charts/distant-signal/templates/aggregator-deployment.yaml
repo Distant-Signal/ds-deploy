@@ -167,6 +167,17 @@ with aggregator.extraEnv, which replaces an entry of the same name.
             # /livez + /healthz listener (SVC-08/INF-9) -- see workerHealth.
             - name: HEALTH_BIND_URL
               value: {{ printf "0.0.0.0:%d" (int .Values.workerHealth.port) | quote }}
+            {{- /*
+            Which station samples are read: aggregator.sampleSource in
+            values.yaml. ldbws (the default) renders nothing.
+            */}}
+            {{- if not (has .Values.aggregator.sampleSource (list "ldbws" "shadow")) }}
+            {{- fail (printf "aggregator.sampleSource must be ldbws or shadow, not %q" (toString .Values.aggregator.sampleSource)) }}
+            {{- end }}
+            {{- if eq .Values.aggregator.sampleSource "shadow" }}
+            - name: SAMPLE_SOURCE
+              value: shadow
+            {{- end }}
             # Which samples the delay statistics keep -- see
             # aggregator.sampleFilterMode in values.yaml.
             - name: SAMPLE_FILTER_MODE

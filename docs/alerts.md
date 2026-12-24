@@ -282,6 +282,41 @@ that loop are not decided. Delivery is at-most-once within a grace window, so
 some users miss them for good. Read the notifier's log ("notifier ... cycle
 failed") and check the database.
 
+### DistantSignalDarwinShadowNotRunning
+
+Rendered only with `aggregator.sampleSource: shadow`. No shadow cycle has
+ended `ok` or `stale_feed` within `darwinShadow.window`. `stale_feed` (no
+Darwin data from the last 3 minutes) does not fire it: the feed is normally
+silent from about 02:08 to 02:48Z, and a feed that stays stale is the
+[Darwin Push Port](#darwin-push-port-darwin-relay) alerts' business. Nothing users see depends on it:
+LDBWS still decides every status. What is lost is comparison data.
+
+1. `sum by (result) (increase(distant_signal_aggregator_darwin_shadow_cycles_total[15m]))`:
+   - no series at all: the running aggregator image has no shadow mode (it
+     needs a ds-workers build on ds-core v0.22.8 or later), or metrics are
+     not scraped;
+   - `error` or `timeout`: the aggregator's log, lines starting
+     "darwin shadow". A timeout is a cycle over 45 s;
+   - `panic`: the shadow task crashed and was restarted; the log has the
+     panic.
+2. To stop it, set `aggregator.sampleSource` back to `ldbws`
+   ([Darwin shadow sampling](darwin-shadow.md#turning-it-off)).
+
+### DistantSignalDarwinShadowSampleSlow
+
+Rendered only with `aggregator.sampleSource: shadow`. Building the Darwin
+sample takes longer than `darwinShadow.sampleP95Seconds` at the 95th
+percentile (`distant_signal_aggregator_darwin_sample_query_seconds`). It
+runs on its own task, so line statuses are not delayed, but it reads many
+rows from Postgres every minute.
+
+1. Check both `darwin_calls` indexes are valid
+   ([Darwin shadow sampling](darwin-shadow.md#before-turning-it-on)).
+2. Check whether the database is slow for everything
+   ([database](#database)).
+3. If it stays, set `aggregator.sampleSource` to `ldbws` and record the
+   timing on the rollout issue.
+
 ## movement-events
 
 ### DistantSignalMovementLagHigh

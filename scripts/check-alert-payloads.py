@@ -105,6 +105,8 @@ RENDER_FLAGS = [
     "api.sso.redirectUrl=https://app.example.com/callback",
     "api.sso.postLoginRedirectUrl=https://app.example.com/",
     "metrics.prometheusRule.enabled=true",
+    # DistantSignalDarwinShadow*.
+    "aggregator.sampleSource=shadow",
     # The alerts whose metrics are newer than the pinned images (off by
     # default): the poller input-refusal and skip alerts, and the bucket
     # reader's abandoned-object and audit-shipper alerts.

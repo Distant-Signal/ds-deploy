@@ -3132,6 +3132,12 @@ aggregator:
   # `legacy`, `shadow` or `touches`. `legacy` is the aggregator's behaviour
   # before the setting; see ds-workers' docs/sample-filter.md.
   sampleFilterMode: legacy
+  # -- Which station samples the aggregator reads (SAMPLE_SOURCE): `ldbws`
+  # (the departure boards) or `shadow`, which also builds them from Darwin and
+  # compares the two into metrics and logs. LDBWS decides every status in
+  # both. `shadow` needs a ds-workers build on ds-core v0.22.8 or later, and
+  # the steps in docs/darwin-shadow.md first, the memory limit among them.
+  sampleSource: ldbws
   # -- How many affected trains a board-inferred Reduced or Severe status
   # needs (MIN_AFFECTED_TRAINS): fewer is held back (counted in
   # distant_signal_aggregator_single_train_reports_suppressed_total) and the
@@ -3292,12 +3298,15 @@ aggregator:
   # the production cluster showed steady-state usage of ~22Mi -- 768Mi was
   # ~35x that. Halved rather than sized to the snapshot, since this is an
   # event-driven workload that can spike under a burst of upstream changes.
+  #
+  # 512Mi since sampleSource gained `shadow`, which holds a second set of
+  # samples in this process.
   resources:
     requests:
       cpu: 100m
       memory: 256Mi
     limits:
-      memory: 384Mi
+      memory: 512Mi
   nodeSelector: {}
   # -- PriorityClass of these pods, or "" for `global.priorityClassName`
   # (chart README, "Pod priority").
@@ -7370,6 +7379,21 @@ metrics:
       enabled: true
       maxAgeSeconds: 900
       for: 0m
+      severity: warning
+    # Only with aggregator.sampleSource=shadow.
+    # DistantSignalDarwinShadowNotRunning: no shadow cycle ended `ok` or
+    # `stale_feed` within `window`, for `for` (also when the aggregator image
+    # has no shadow mode). `stale_feed` counts as running: the Darwin feed is
+    # normally silent for a while each night.
+    # DistantSignalDarwinShadowSampleSlow: the p95 of
+    # aggregator_darwin_sample_query_seconds over `sampleWindow` is above
+    # sampleP95Seconds, for `for`.
+    darwinShadow:
+      enabled: true
+      window: 15m
+      sampleWindow: 1h
+      sampleP95Seconds: 0.5
+      for: 10m
       severity: warning
     # Needs movementRelay.enabled (all rules in this group read
     # movement-events state).
