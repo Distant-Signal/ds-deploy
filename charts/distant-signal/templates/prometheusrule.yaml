@@ -50,6 +50,8 @@ so that clause fired on every rollout.
 {{- $bucketOn := and ($rule.scheduleBucket).enabled .Values.scheduleFeed.enabled (.Values.scheduleFeed.bucket).enabled }}
 {{- $anyOn := or $movementOn $rule.enricherErrors.enabled $rule.componentMemory.enabled $fcwOn $pipelineOn $sftpOn $bucketOn }}
 {{- $notifierDroppedOn := ($rule.notifierPushDropped).enabled }}
+{{- $pushRefusedOn := ($rule.notifierPushRefused).enabled }}
+{{- $subscriptionsPrunedOn := ($rule.notifierSubscriptionsPruned).enabled }}
 {{- $forwardQueueOn := ($rule.notifierForwardQueue).enabled }}
 {{- $leaveByUnreachableOn := and ($rule.notifierLeaveByUnreachable).enabled .Values.notifier.leaveReminders.enabled }}
 {{- $archiveAlertOn := and ($rule.archiveUploadFailures).enabled .Values.archive.enabled }}
@@ -81,7 +83,7 @@ so that clause fired on every rollout.
 {{- $poolTimeoutsOn := ($rule.dbPoolAcquireTimeouts).enabled }}
 {{- $directWritesOn := ($rule.directWritesFailing).enabled }}
 {{- $feedMarkerOn := and ($rule.scheduleFeedMarkerStale).enabled .Values.scheduleFeed.enabled }}
-{{- $anyOn = or $anyOn $notifierDroppedOn $forwardQueueOn $leaveByUnreachableOn $archiveAlertOn $signupSpikeOn $missingNamesOn $bankHolidaysOn $operatorNamesOn $archiveExpiryOn $healthOn $tokenExchangeOn $enricherBatchesOn $writerDownOn $ingestStreamsOn $outboxOn $writerHealthOn $poolTimeoutsOn $directWritesOn $feedMarkerOn }}
+{{- $anyOn = or $anyOn $notifierDroppedOn $pushRefusedOn $subscriptionsPrunedOn $forwardQueueOn $leaveByUnreachableOn $archiveAlertOn $signupSpikeOn $missingNamesOn $bankHolidaysOn $operatorNamesOn $archiveExpiryOn $healthOn $tokenExchangeOn $enricherBatchesOn $writerDownOn $ingestStreamsOn $outboxOn $writerHealthOn $poolTimeoutsOn $directWritesOn $feedMarkerOn }}
 {{- $archiveHealthOn := and .Values.archive.enabled (or ($rule.archiveStale).enabled ($rule.archiveBatchChurn).enabled) }}
 {{- $anyOn = or $anyOn $archiveHealthOn ($rule.retentionStepFailing).enabled ($rule.pinnedTrainsMissingData).enabled ($rule.irishHistoryForcedPrune).enabled }}
 {{- $darwinOn := and ($rule.darwinRelay).enabled .Values.darwinRelay.enabled }}
@@ -1218,10 +1220,26 @@ spec:
         that ends undelivered is counted, not retried beyond the cursor
         grace window. See crates/notifier/src/push_queue.rs's module doc
         for every reason label.
+        `send_failed` leaves out one drop per push refused with a 401 or
+        403: one refused device is tried again and again, and
+        DistantSignalNotifierPushRefused covers those. The `* 0` stands in
+        where the image does not export the refusals yet.
         */}}
-        - alert: DistantSignalNotifierPushDropped
+        - record: distant_signal:notifier_push_dropped:increase
           expr: |
-            sum by (namespace, reason) (increase(distant_signal_notifier_push_dropped_total{namespace="{{ $ns }}"}[{{ .window }}])) >= {{ .minDrops }}
+            sum by (namespace, reason) (increase(distant_signal_notifier_push_dropped_total{namespace="{{ $ns }}", reason!="send_failed"}[{{ .window }}]))
+            or
+            (
+              sum by (namespace, reason) (increase(distant_signal_notifier_push_dropped_total{namespace="{{ $ns }}", reason="send_failed"}[{{ .window }}]))
+              - on (namespace) group_left ()
+              (
+                sum by (namespace) (increase(distant_signal_notifier_push_refused_total{namespace="{{ $ns }}", status=~"401|403"}[{{ .window }}]))
+                or
+                sum by (namespace) (increase(distant_signal_notifier_push_dropped_total{namespace="{{ $ns }}", reason="send_failed"}[{{ .window }}])) * 0
+              )
+            )
+        - alert: DistantSignalNotifierPushDropped
+          expr: distant_signal:notifier_push_dropped:increase{namespace="{{ $ns }}"} >= {{ .minDrops }}
           for: {{ .for }}
           labels:
             severity: {{ .severity }}
@@ -1232,6 +1250,56 @@ spec:
             summary: "notifier dropped {{ "{{ $value | humanize }}" }} pushes ({{ "{{ $labels.reason }}" }})"
             description: "Over the last {{ .window }}. Delivery is at-most-once, so these users may never get them. The runbook covers each reason."
             runbook_url: {{ printf "%s#distantsignalnotifierpushdropped" $runbook | quote }}
+    {{- end }}
+    {{- end }}
+    {{- if $pushRefusedOn }}
+    {{- with $rule.notifierPushRefused }}
+    - name: distant-signal.notifier-push-refused
+      rules:
+        {{- /*
+        Refusals now and in the `window` before `recentWindow`, so one bad
+        moment is not enough; and nothing accepted meanwhile, so one refused
+        device among working ones does not fire it. service="other" is any
+        host a user chose, perhaps their own server.
+        */}}
+        - record: distant_signal:notifier_push_refused:increase
+          expr: |
+            sum by (namespace, service) (increase(distant_signal_notifier_push_refused_total{namespace="{{ $ns }}", service!="other", status=~"401|403"}[{{ .recentWindow }}])) > 0
+            and
+            sum by (namespace, service) (increase(distant_signal_notifier_push_refused_total{namespace="{{ $ns }}", service!="other", status=~"401|403"}[{{ .window }}] offset {{ .recentWindow }})) > 0
+            unless on (namespace)
+            sum by (namespace) (increase(distant_signal_notifier_push_send_total{namespace="{{ $ns }}", outcome="sent"}[{{ .window }}])) > 0
+        - alert: DistantSignalNotifierPushRefused
+          expr: distant_signal:notifier_push_refused:increase{namespace="{{ $ns }}"} > 0
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "{{ "{{ $labels.service }}" }} keeps refusing pushes"
+            description: "{{ `{{ $value | printf \"%.0f\" }}` }} refused in {{ .recentWindow }}, more in the {{ .window }} before, and none accepted for {{ .window }}. Check the VAPID keys, VAPID_SUBJECT and the clock."
+            runbook_url: {{ printf "%s#distantsignalnotifierpushrefused" $runbook | quote }}
+    {{- end }}
+    {{- end }}
+    {{- if $subscriptionsPrunedOn }}
+    {{- with $rule.notifierSubscriptionsPruned }}
+    - name: distant-signal.notifier-subscriptions-pruned
+      rules:
+        - alert: DistantSignalNotifierSubscriptionsPruned
+          expr: |
+            sum by (namespace, service) (increase(distant_signal_notifier_push_subscription_pruned_total{namespace="{{ $ns }}", service!="other"}[{{ .window }}])) >= {{ .minPruned }}
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "notifier deleted {{ "{{ $value | humanize }}" }} push subscriptions ({{ "{{ $labels.service }}" }})"
+            description: "Over the last {{ .window }}, all reasons. Only the browser can subscribe again."
+            runbook_url: {{ printf "%s#distantsignalnotifiersubscriptionspruned" $runbook | quote }}
     {{- end }}
     {{- end }}
     {{- if $forwardQueueOn }}

@@ -7783,10 +7783,32 @@ metrics:
     # notifications ended undelivered (queue full, every endpoint failed,
     # or the job errored) within `window`, per reason. Notifier delivery is
     # at-most-once by decision (triage DQ9), so these may be lost for good.
+    # Pushes refused with a 401 or 403 don't count: see notifierPushRefused.
     notifierPushDropped:
       enabled: true
       window: 1h
       minDrops: 5
+      for: 0m
+      severity: warning
+    # DistantSignalNotifierPushRefused: a push service answered pushes with a
+    # 401 or 403 within `recentWindow` and also in the `window` before that,
+    # and no push was accepted anywhere for `window`. Per service; a host
+    # that is no known push service is left out. Inert until the notifier
+    # image has ds-workers#81.
+    notifierPushRefused:
+      enabled: true
+      window: 1d
+      recentWindow: 6h
+      for: 30m
+      severity: warning
+    # DistantSignalNotifierSubscriptionsPruned: the notifier deleted at least
+    # minPruned push subscriptions of one push service within `window`. One
+    # is normal (a browser dropped it), and a deleted one comes back only
+    # when its browser subscribes again.
+    notifierSubscriptionsPruned:
+      enabled: true
+      window: 1h
+      minPruned: 3
       for: 0m
       severity: warning
     # notifier_forward_queue is not archived. The notifier deletes the rows

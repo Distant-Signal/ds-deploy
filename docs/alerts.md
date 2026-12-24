@@ -888,10 +888,93 @@ The notifier dropped decided notifications
 - `queue_full` / `user_queue_full`: raise the notifier's push queue capacity
   or worker count.
 - `send_failed`: push endpoints are failing; check
-  `notifier_push_send_total` by `outcome`.
+  `notifier_push_send_total` by `outcome`. Pushes refused with a 401 or 403
+  are left out here; see
+  [DistantSignalNotifierPushRefused](#distantsignalnotifierpushrefused).
 - `error`: the notifier could not load subscriptions; check the database.
 
 Design: [line-status notifications](https://github.com/Distant-Signal/distant-signal/blob/main/docs/superpowers/specs/2026-09-02-line-status-notifications-design.md#delivery-guarantee-at-most-once).
+
+### DistantSignalNotifierPushRefused
+
+A push service keeps answering pushes with a 401 or 403
+(`notifier_push_refused_total{service, status}`), and no push has been
+accepted anywhere for a day. The counts are refusals, not subscriptions: a
+refused push is tried again each time its notification is re-decided. Few
+pushes are sent, so this can take a day or more to fire.
+
+1. The notifier logs the service's answer with each refused push. Look there
+   first. For a 403 from Apple, check that `notifier.vapid.subject` is a
+   `mailto:` address or an `https:` URL.
+2. Look at `notifier_push_refused_total` by `service`. Several services at
+   once point at us: the VAPID keys, `notifier.vapid.subject` or the node's
+   clock. One service alone can be that service, or a subscription made with
+   another VAPID key. With few subscriptions, one device can be all of it.
+3. If it began with a notifier deploy, see
+   [Rolling back the notifier](#rolling-back-the-notifier).
+4. If one device is the cause, turn notifications off and on again in that
+   browser.
+
+A 403 never deletes a subscription. A 401 deletes one only when the same push
+service has accepted a push for another subscription, since the notifier
+started and since the last 401 there; `notifier_push_refused_unpruned_total`
+counts the refusals that deleted nothing.
+
+### DistantSignalNotifierSubscriptionsPruned
+
+The notifier deleted at least `notifierSubscriptionsPruned.minPruned` (3)
+push subscriptions of one push service within an hour. It can't fire until
+there are at least 3 subscriptions. One deletion is normal: a browser dropped
+its subscription. A deleted one comes back only when its browser subscribes
+again, so if the count is climbing, [stop the notifier](#stopping-the-notifier)
+first and look for the cause after. By `reason` of `notifier_push_subscription_pruned_total`:
+
+- `expired`: the push service answered 404 or 410 (or 401, before
+  ds-workers#81).
+- `unauthorized`: a 401 from a push service that had accepted a push for
+  another subscription.
+- `timeouts`: the endpoint kept timing out.
+
+### Rolling back the notifier
+
+ds-workers#81 and #82 (a 401 no longer deletes a subscription by itself) are
+deployed together, by themselves, before ds-workers#80 (`web-push` replaced).
+
+- **After each of the two deploys:** there may be only one subscription, so the
+  metrics prove little. The test is that the owner receives one push:
+  create a personal API token on the Connected apps page (or connect an
+  app), and a push reaches each of their subscribed devices within a minute
+  or so. Then revoke it.
+- **Refusals after ds-workers#80:** roll back to the image with #81 and #82.
+  Never go further back while pushes are answered with a 401: an older image
+  deletes the subscription on the first one.
+- **Deletions climbing:** [stop the notifier](#stopping-the-notifier) first.
+
+No copy of `push_subscriptions` is needed first while ds-workers#81 or later
+is running.
+
+### Stopping the notifier
+
+The chart has no value for this: the notifier's `replicas` is fixed at 1. The
+HelmRelease has no drift detection, so Flux leaves a manual scale alone, but
+the next upgrade sets it back to 1. So suspend the HelmRelease first, which
+also holds every other deploy:
+
+```sh
+flux -n distant-signal suspend helmrelease distant-signal
+kubectl -n distant-signal scale deploy distant-signal-notifier --replicas=0
+```
+
+Pushes due meanwhile may be lost; the subscriptions are not. To start again,
+pin the image to run, then:
+
+```sh
+flux -n distant-signal resume helmrelease distant-signal
+kubectl -n distant-signal get deploy distant-signal-notifier -o wide
+```
+
+The upgrade starts the notifier on the pinned image. If nothing was pinned,
+the resume runs no upgrade: scale the Deployment back to 1 by hand.
 
 ### DistantSignalNotifierForwardQueueRetentionOverdue
 
