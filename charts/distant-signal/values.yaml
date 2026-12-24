@@ -3412,10 +3412,10 @@ notifier:
   progressStallSecs: 900
   image:
     repository: ghcr.io/distant-signal/images/notifier
-    tag: "build.51509878674-1a890c1d8bb380aedb164dba04b59721449eadf6"
+    tag: "build.51653587223-2b0ee9f1f453f467cb742955fdc17c1cd4fe8a45"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:546788d534b53f31978f1625f1aaee602ffd95195f9b89cfe659ba53a70b609b"
+    digest: "sha256:f27cda30ce0a24cfec816e4334d4f1141678220aa2c00da521cc3f01b5807b1e"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-workers
     pullPolicy: IfNotPresent
