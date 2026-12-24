@@ -1,0 +1,184 @@
+# promtool unit tests for DistantSignalNotifierPushRefused,
+# DistantSignalNotifierSubscriptionsPruned and the refusals
+# DistantSignalNotifierPushDropped leaves out (see recorded-alerts.yaml's
+# header for how rules.yaml is rendered). Defaults: refusals in the last 6h
+# and in the 1d before, nothing accepted for 1d, for 30m; 3 deletions or 5
+# drops in 1h.
+rule_files: [rules.yaml]
+evaluation_interval: 10m
+tests:
+  # Two refusals every 6h, nothing accepted: fires, for the service refusing.
+  - interval: 10m
+    input_series:
+      - series: 'distant_signal_notifier_push_refused_total{namespace="distant-signal", pod="a", service="apple", status="403"}'
+        values: '0x5 2x35 4x35 6x35 8x35 10x35'
+      - series: 'distant_signal_notifier_push_send_total{namespace="distant-signal", pod="a", outcome="sent"}'
+        values: '0x200'
+    alert_rule_test:
+      - eval_time: 28h
+        alertname: DistantSignalNotifierPushRefused
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, service: apple}
+            exp_annotations:
+              summary: apple keeps refusing pushes
+              description: "2 refused in 6h, more in the 1d before, and none accepted for 1d. Check the VAPID keys, VAPID_SUBJECT and the clock."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalnotifierpushrefused
+
+  # One burst, whatever its size: quiet at every age.
+  - interval: 10m
+    input_series:
+      - series: 'distant_signal_notifier_push_refused_total{namespace="distant-signal", pod="a", service="google", status="401"}'
+        values: '0x5 1 2 3x200'
+      - series: 'distant_signal_notifier_push_send_total{namespace="distant-signal", pod="a", outcome="sent"}'
+        values: '0x210'
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: DistantSignalNotifierPushRefused
+        exp_alerts: []
+  - interval: 10m
+    input_series:
+      - series: 'distant_signal_notifier_push_refused_total{namespace="distant-signal", pod="a", service="google", status="401"}'
+        values: '0x5 1 2 3x200'
+      - series: 'distant_signal_notifier_push_send_total{namespace="distant-signal", pod="a", outcome="sent"}'
+        values: '0x210'
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: DistantSignalNotifierPushRefused
+        exp_alerts: []
+  - interval: 10m
+    input_series:
+      - series: 'distant_signal_notifier_push_refused_total{namespace="distant-signal", pod="a", service="google", status="401"}'
+        values: '0x5 1 2 3x200'
+      - series: 'distant_signal_notifier_push_send_total{namespace="distant-signal", pod="a", outcome="sent"}'
+        values: '0x210'
+    alert_rule_test:
+      - eval_time: 12h
+        alertname: DistantSignalNotifierPushRefused
+        exp_alerts: []
+  - interval: 10m
+    input_series:
+      - series: 'distant_signal_notifier_push_refused_total{namespace="distant-signal", pod="a", service="google", status="401"}'
+        values: '0x5 1 2 3x200'
+      - series: 'distant_signal_notifier_push_send_total{namespace="distant-signal", pod="a", outcome="sent"}'
+        values: '0x210'
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: DistantSignalNotifierPushRefused
+        exp_alerts: []
+
+  # One refused device among working ones: quiet.
+  - interval: 10m
+    input_series:
+      - series: 'distant_signal_notifier_push_refused_total{namespace="distant-signal", pod="a", service="google", status="403"}'
+        values: '0x5 2x35 4x35 6x35 8x35 10x35'
+      - series: 'distant_signal_notifier_push_send_total{namespace="distant-signal", pod="a", outcome="sent"}'
+        values: '0x100 1x110'
+    alert_rule_test:
+      - eval_time: 28h
+        alertname: DistantSignalNotifierPushRefused
+        exp_alerts: []
+
+  # A user's own server: quiet, also when it is the only one.
+  - interval: 10m
+    input_series:
+      - series: 'distant_signal_notifier_push_refused_total{namespace="distant-signal", pod="a", service="other", status="401"}'
+        values: '0x5 2x35 4x35 6x35 8x35 10x35'
+      - series: 'distant_signal_notifier_push_send_total{namespace="distant-signal", pod="a", outcome="sent"}'
+        values: '0x200'
+    alert_rule_test:
+      - eval_time: 28h
+        alertname: DistantSignalNotifierPushRefused
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_notifier_push_subscription_pruned_total{namespace="distant-signal", pod="a", service="other", reason="expired"}'
+        values: '0x10 9x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DistantSignalNotifierSubscriptionsPruned
+        exp_alerts: []
+
+  # Deletions: one is normal, and services don't add up; the reasons do.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_notifier_push_subscription_pruned_total{namespace="distant-signal", pod="a", service="google", reason="expired"}'
+        values: '0x10 1x60'
+      - series: 'distant_signal_notifier_push_subscription_pruned_total{namespace="distant-signal", pod="a", service="apple", reason="expired"}'
+        values: '0x10 1x60'
+      - series: 'distant_signal_notifier_push_subscription_pruned_total{namespace="distant-signal", pod="a", service="mozilla", reason="expired"}'
+        values: '0x10 1x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DistantSignalNotifierSubscriptionsPruned
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_notifier_push_subscription_pruned_total{namespace="distant-signal", pod="a", service="google", reason="expired"}'
+        values: '0x10 2x60'
+      - series: 'distant_signal_notifier_push_subscription_pruned_total{namespace="distant-signal", pod="a", service="google", reason="unauthorized"}'
+        values: '0x10 2x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DistantSignalNotifierSubscriptionsPruned
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, service: google}
+            exp_annotations:
+              summary: notifier deleted 4 push subscriptions (google)
+              description: "Over the last 1h, all reasons. Only the browser can subscribe again."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalnotifiersubscriptionspruned
+
+  # Drops: a device refused again and again is left out, other drops count,
+  # and so does everything on an image without the refusal metric.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_notifier_push_dropped_total{namespace="distant-signal", pod="a", reason="send_failed"}'
+        values: '0x10 40x60'
+      - series: 'distant_signal_notifier_push_refused_total{namespace="distant-signal", pod="a", service="google", status="401"}'
+        values: '0x10 40x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DistantSignalNotifierPushDropped
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_notifier_push_dropped_total{namespace="distant-signal", pod="a", reason="send_failed"}'
+        values: '0x10 48x60'
+      - series: 'distant_signal_notifier_push_refused_total{namespace="distant-signal", pod="a", service="google", status="401"}'
+        values: '0x10 40x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DistantSignalNotifierPushDropped
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, reason: send_failed}
+            exp_annotations:
+              summary: notifier dropped 8 pushes (send_failed)
+              description: "Over the last 1h. Delivery is at-most-once, so these users may never get them. The runbook covers each reason."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalnotifierpushdropped
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_notifier_push_dropped_total{namespace="distant-signal", pod="a", reason="send_failed"}'
+        values: '0x10 8x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DistantSignalNotifierPushDropped
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, reason: send_failed}
+            exp_annotations:
+              summary: notifier dropped 8 pushes (send_failed)
+              description: "Over the last 1h. Delivery is at-most-once, so these users may never get them. The runbook covers each reason."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalnotifierpushdropped
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_notifier_push_dropped_total{namespace="distant-signal", pod="a", reason="queue_full"}'
+        values: '0x10 8x60'
+      - series: 'distant_signal_notifier_push_refused_total{namespace="distant-signal", pod="a", service="google", status="401"}'
+        values: '0x10 40x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DistantSignalNotifierPushDropped
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, reason: queue_full}
+            exp_annotations:
+              summary: notifier dropped 8 pushes (queue_full)
+              description: "Over the last 1h. Delivery is at-most-once, so these users may never get them. The runbook covers each reason."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalnotifierpushdropped
