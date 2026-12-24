@@ -2559,14 +2559,22 @@ api:
       periodSeconds: 2
       failureThreshold: 450
       timeoutSeconds: 3
+    # -- readinessProbe: 10s x 6 = 1 minute of failures before the pod turns
+    # NotReady (10s x 3 with a 3s timeout before). With one replica NotReady
+    # empties the Service, so every request fails at once where it would
+    # only have been slow.
     readiness:
       periodSeconds: 10
-      failureThreshold: 3
-      timeoutSeconds: 3
+      failureThreshold: 6
+      timeoutSeconds: 5
+    # -- livenessProbe: restarts the api after 10s x 6 = 1 minute of
+    # failures (10s x 3 with a 3s timeout before). A slow answer on a busy
+    # node is no reason to restart, which adds load; but with one replica a
+    # hung api is an outage until it restarts, so not the workers' 3 minutes.
     liveness:
       periodSeconds: 10
-      failureThreshold: 3
-      timeoutSeconds: 3
+      failureThreshold: 6
+      timeoutSeconds: 5
   # -- Extra env vars for the container. One named like a chart-set var
   # replaces it (distant-signal.mergeEnv); the rest follow the chart's own.
   extraEnv: []
@@ -6462,10 +6470,10 @@ railMcp:
 frontend:
   image:
     repository: ghcr.io/distant-signal/images/frontend
-    tag: "build.50206732749-60cec4632c036a8f1daa6cd045f2c497ed458477"
+    tag: "build.51654371574-30f7252a3c0b4506ec665423acedbcc7b5002ca0"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:8f347d9c72f6b192923820a8b522be507ed23297243213499b6b402e493d993f"
+    digest: "sha256:a54287613478ebd591691c2b57d4840039d88e28038d34b673d8bae491cca69e"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/distant-signal
     pullPolicy: IfNotPresent
@@ -6532,20 +6540,29 @@ frontend:
     # once it succeeds. periodSeconds x failureThreshold = 2s x 60 = 2
     # minutes for a slow start (cold node, image pull just done); a healthy
     # pod passes within a couple of seconds, so a roll is no slower. There
-    # was none before: liveness (10s x 3) alone had to cover the start.
+    # was none before: liveness alone had to cover the start.
     startup:
       enabled: true
       periodSeconds: 2
       failureThreshold: 60
       timeoutSeconds: 3
+    # -- readinessProbe: 10s x 6 = 1 minute of failures before the pod turns
+    # NotReady (10s x 3 with a 3s timeout before). With one replica NotReady
+    # empties the Service, so visitors get an error where the page would only
+    # have been slow. Above one replica, 3 failures is a better choice.
     readiness:
       periodSeconds: 10
-      failureThreshold: 3
-      timeoutSeconds: 3
+      failureThreshold: 6
+      timeoutSeconds: 5
+    # -- livenessProbe: restarts the frontend after 10s x 6 = 1 minute of
+    # failures (10s x 3 with a 3s timeout before). Not the 3 minutes the
+    # workers get: a Next server short of heap can stop answering
+    # until it is restarted (distant-signal#462), and with one replica the
+    # site is down until then.
     liveness:
       periodSeconds: 10
-      failureThreshold: 3
-      timeoutSeconds: 3
+      failureThreshold: 6
+      timeoutSeconds: 5
   # -- Override the api base URL the server-side render calls. Leave empty to
   # use the in-cluster api Service. API_BASE_URL is read at REQUEST time in
   # Server Components, not baked at build time, so this is a runtime value.
@@ -6687,6 +6704,8 @@ workerHealth:
   port: 8090
   # -- Generous: the stall window itself already absorbs slow iterations, so
   # this only has to ride out a GC-pause-sized blip. 6 x 30s = 3 minutes.
+  # The relays and the stream consumers have their own period (15s x 6) and
+  # take only the timeouts from here.
   liveness:
     initialDelaySeconds: 30
     periodSeconds: 30

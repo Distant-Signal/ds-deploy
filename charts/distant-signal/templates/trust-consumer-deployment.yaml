@@ -70,12 +70,14 @@ spec:
               port: health
             initialDelaySeconds: 10
             periodSeconds: 10
+            timeoutSeconds: {{ .Values.workerHealth.readiness.timeoutSeconds }}
           livenessProbe:
             httpGet:
               path: /livez
               port: health
             initialDelaySeconds: 30
             periodSeconds: 15
+            timeoutSeconds: {{ .Values.workerHealth.liveness.timeoutSeconds }}
             # tolerate a real reconnect cycle before restarting the pod. /healthz
             # also goes 503 "stalled" once no loop iteration has completed for
             # progressStallSecs, so a wedged loop is restarted too.
