@@ -106,6 +106,7 @@ spec:
               port: health
             initialDelaySeconds: 10
             periodSeconds: 10
+            timeoutSeconds: {{ .Values.workerHealth.readiness.timeoutSeconds }}
           # Liveness is /livez (loop progress only), NOT /healthz: readiness
           # is legitimately false while Redis is unavailable (the relay waits
           # for it before joining the Kafka group) and during a slow group
@@ -118,6 +119,7 @@ spec:
               port: health
             initialDelaySeconds: 30
             periodSeconds: 15
+            timeoutSeconds: {{ .Values.workerHealth.liveness.timeoutSeconds }}
             # /livez goes 503 "stalled" once no loop iteration has completed
             # for progressStallSecs, so a wedged loop is restarted too.
             failureThreshold: 6

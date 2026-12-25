@@ -2278,11 +2278,11 @@ release after, setting one fails the render:
 | `api.probes.startup.failureThreshold` | `450` | Startup probe failures allowed (450 x 2s = 900s for in-process migrations, matching the Postgres startupProbe's 15 minutes). |
 | `api.probes.startup.timeoutSeconds` | `3` | Startup probe timeout. |
 | `api.probes.readiness.periodSeconds` | `10` | Readiness probe period. |
-| `api.probes.readiness.failureThreshold` | `3` | Readiness probe failures allowed. |
-| `api.probes.readiness.timeoutSeconds` | `3` | Readiness probe timeout. |
+| `api.probes.readiness.failureThreshold` | `6` | Readiness probe failures allowed (6 x 10s = 1 minute). With one replica, NotReady means no endpoint at all. |
+| `api.probes.readiness.timeoutSeconds` | `5` | Readiness probe timeout. |
 | `api.probes.liveness.periodSeconds` | `10` | Liveness probe period. |
-| `api.probes.liveness.failureThreshold` | `3` | Liveness probe failures allowed. |
-| `api.probes.liveness.timeoutSeconds` | `3` | Liveness probe timeout. |
+| `api.probes.liveness.failureThreshold` | `6` | Liveness probe failures allowed (6 x 10s = 1 minute). |
+| `api.probes.liveness.timeoutSeconds` | `5` | Liveness probe timeout. |
 | `api.sessionCleanupIntervalSecs` | `3600` | How often expired sessions are deleted; the personal-data retention limits below run on the same sweep. |
 | `api.backgroundLoops` | `true` | Run the api's background loops, as today: the schedule-match, reconciliation and backlog-match sweeps, the CORPUS crosswalk check at startup, and the session cleanup. The first four take the ingest-writer's advisory locks, on one of the api pool's own connections. `false` renders `API_BACKGROUND_LOOPS=false`: set it a release after `ingestWriter.loops.enabled`, with `apiMaintenance.enabled`. See [Migrations, maintenance and the ingest-writer](#migrations-maintenance-and-the-ingest-writer-optional). |
 | `api.pastTravelRetentionDays` | `548` | Days after the travel date that tracked trains, tickets, journeys and template skip markers are kept (18 months). `0` disables. See `docs/personal-data-retention.md`. |
@@ -3145,11 +3145,11 @@ rows are duplicates, which the writer's Darwin-timestamp guards discard.
 | `frontend.probes.startup.failureThreshold` | `60` | Startup probe failures allowed: 2s x 60 = 2 minutes to start. |
 | `frontend.probes.startup.timeoutSeconds` | `3` | Startup probe timeout. |
 | `frontend.probes.readiness.periodSeconds` | `10` | Readiness probe period. |
-| `frontend.probes.readiness.failureThreshold` | `3` | Readiness probe failures allowed. |
-| `frontend.probes.readiness.timeoutSeconds` | `3` | Readiness probe timeout. |
+| `frontend.probes.readiness.failureThreshold` | `6` | Readiness probe failures allowed (6 x 10s = 1 minute). With one replica, NotReady means no endpoint at all. |
+| `frontend.probes.readiness.timeoutSeconds` | `5` | Readiness probe timeout. |
 | `frontend.probes.liveness.periodSeconds` | `10` | Liveness probe period. |
-| `frontend.probes.liveness.failureThreshold` | `3` | Liveness probe failures allowed. |
-| `frontend.probes.liveness.timeoutSeconds` | `3` | Liveness probe timeout. |
+| `frontend.probes.liveness.failureThreshold` | `6` | Liveness probe failures allowed (6 x 10s = 1 minute). |
+| `frontend.probes.liveness.timeoutSeconds` | `5` | Liveness probe timeout. |
 | `frontend.siteUrl` | `""` | The deployment's public origin (e.g. `https://rail.example.com`), used for share and invite links and same-origin checks. Set it in production. Empty derives it from `ingress.frontend.host` when this chart's ingress publishes the frontend. |
 | `frontend.apiBaseUrl` | `""` | Override `API_BASE_URL`. Empty uses the in-cluster api Service. |
 | `frontend.minBuild` | `""` | Lowest frontend build epoch allowed to keep running (`FRONTEND_MIN_BUILD`); older builds show a reload hint. Empty turns it off and renders no env. Deploy the frontend build that carries the new epoch before raising it (`docs/frontend-min-build.md` in the frontend repository). |
@@ -3648,10 +3648,10 @@ progress before `/livez` fails.
 | `workerHealth.port` | `8090` | Port the workers serve `/livez` and `/healthz` on. |
 | `workerHealth.liveness.initialDelaySeconds` | `30` | Liveness probe initial delay. |
 | `workerHealth.liveness.periodSeconds` | `30` | Liveness probe period. |
-| `workerHealth.liveness.timeoutSeconds` | `5` | Liveness probe timeout. |
+| `workerHealth.liveness.timeoutSeconds` | `5` | Liveness probe timeout, also of the relays and stream consumers. |
 | `workerHealth.liveness.failureThreshold` | `6` | Liveness failures allowed (6 x 30s = 3 minutes on top of the stall window). |
 | `workerHealth.readiness.periodSeconds` | `10` | Readiness probe period. |
-| `workerHealth.readiness.timeoutSeconds` | `3` | Readiness probe timeout. |
+| `workerHealth.readiness.timeoutSeconds` | `3` | Readiness probe timeout, also of the relays and stream consumers. |
 | `workerHealth.readiness.failureThreshold` | `3` | Readiness failures allowed. |
 | `workerHealth.pollerProgressStallSecs` | `1800` | Stall window for every poller under `pollers`: one fetch plus up to 15 minutes of ingest retries. |
 | `workerHealth.pollerReadyFallbackSecs` | `""` | `POLLER_READY_FALLBACK_SECS` of every `surge` poller: its `/healthz` turns ready this long after it started even without a successful cycle, so a rollout during an upstream outage (when the old pod fails too) still finishes. Empty: the binary's default, 480 s. Else 1 to 540: under the 600 s `progressDeadlineSeconds` and `DistantSignalIngestRolloutStuck`'s 10 minutes. |
