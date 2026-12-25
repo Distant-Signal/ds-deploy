@@ -2626,6 +2626,52 @@ spec:
             description: "Over the extraction caps, or a failed CIF content check. The timetable is not refreshed until a new upload."
             runbook_url: {{ printf "%s#distantsignalschedulefeedziprejected" $runbook | quote }}
         {{- /*
+        The Generated date of the CIF extract in use is over
+        oldExtractWarningDays (warning) or oldExtractCriticalDays
+        (oldExtractCriticalSeverity) old; only one fires at a time.
+        schedule-ingest accepts the same extract again while the supplier
+        pauses (cifChecks.maxGeneratedAgeDays), so the publish and delivery
+        alerts stay quiet. The gauge is a date (midnight UTC), hence the
+        extra day: more than 3 days old is from the 4th midnight. It is read
+        back from the volume after a restart, unlike the counter of old
+        extracts (schedule_feed_old_extract_accepted_total), and absent
+        until a delivery is accepted.
+        The hour lets a delivery just after that midnight clear it: two
+        silent nights, as at Christmas, then don't fire.
+        */}}
+        {{- $oldWarnDays := int .oldExtractWarningDays }}
+        {{- $oldCritDays := int .oldExtractCriticalDays }}
+        {{- if or (lt $oldWarnDays 1) (le $oldCritDays $oldWarnDays) }}
+        {{- fail "metrics.prometheusRule.schedulePipeline: oldExtractWarningDays must be at least 1 and below oldExtractCriticalDays" }}
+        {{- end }}
+        {{- $extractAge := printf "time() - max by (namespace) (distant_signal_schedule_feed_accepted_extract_generated_seconds{namespace=\"%s\"})" $ns }}
+        - alert: DistantSignalScheduleFeedOldExtract
+          expr: |
+            {{ $extractAge }} >= {{ mul (add $oldWarnDays 1) 86400 }} < {{ mul (add $oldCritDays 1) 86400 }}
+          for: 1h
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "the CIF timetable in use is over {{ $oldWarnDays }} days old"
+            description: "The supplier has sent nothing newer. Normal over a holiday; changes made since are missing."
+            runbook_url: {{ printf "%s#distantsignalschedulefeedoldextract" $runbook | quote }}
+        - alert: DistantSignalScheduleFeedOldExtract
+          expr: |
+            {{ $extractAge }} >= {{ mul (add $oldCritDays 1) 86400 }}
+          for: 1h
+          labels:
+            severity: {{ .oldExtractCriticalSeverity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "the CIF timetable in use is over {{ $oldCritDays }} days old"
+            description: "Longer than a holiday pause. Ask the supplier why nothing newer has come."
+            runbook_url: {{ printf "%s#distantsignalschedulefeedoldextract" $runbook | quote }}
+        {{- /*
         N-2: schedule-ingest's delivery record was refused as bad data (a
         SQLSTATE class 22/23 error; api's 400/413/422 before release B).
         The delivery is quarantined until a new upload, not retried.

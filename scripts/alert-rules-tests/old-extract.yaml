@@ -1,0 +1,74 @@
+# promtool unit tests for DistantSignalScheduleFeedOldExtract (see
+# recorded-alerts.yaml's header for how rules.yaml is rendered). The gauge is
+# the midnight of the extract's Generated date and promtool's clock starts at
+# 0, so -N*86400 is the start of the Nth day after it.
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  # Up to 3 days: an extract schedule-ingest doesn't call old, and more than
+  # one silent day (Christmas Day) makes it.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_schedule_feed_accepted_extract_generated_seconds{namespace="distant-signal", pod="schedulefeed"}'
+        values: '-259200x90'
+    alert_rule_test:
+      - eval_time: 75m
+        alertname: DistantSignalScheduleFeedOldExtract
+        exp_alerts: []
+
+  # The 4th day, when an unchanged extract first counts as old, to the 14th:
+  # the warning only.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_schedule_feed_accepted_extract_generated_seconds{namespace="distant-signal", pod="schedulefeed"}'
+        values: '-345600x90'
+    alert_rule_test:
+      - eval_time: 75m
+        alertname: DistantSignalScheduleFeedOldExtract
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: the CIF timetable in use is over 3 days old
+              description: "The supplier has sent nothing newer. Normal over a holiday; changes made since are missing."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalschedulefeedoldextract
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_schedule_feed_accepted_extract_generated_seconds{namespace="distant-signal", pod="schedulefeed"}'
+        values: '-1209600x90'
+    alert_rule_test:
+      - eval_time: 75m
+        alertname: DistantSignalScheduleFeedOldExtract
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: the CIF timetable in use is over 3 days old
+              description: "The supplier has sent nothing newer. Normal over a holiday; changes made since are missing."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalschedulefeedoldextract
+
+  # Two silent nights: 4 days old at midnight, a new extract 10 minutes later.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_schedule_feed_accepted_extract_generated_seconds{namespace="distant-signal", pod="schedulefeed"}'
+        values: '-345600x9 0x90'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DistantSignalScheduleFeedOldExtract
+        exp_alerts: []
+      - eval_time: 75m
+        alertname: DistantSignalScheduleFeedOldExtract
+        exp_alerts: []
+
+  # From the 15th day: the critical only.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_schedule_feed_accepted_extract_generated_seconds{namespace="distant-signal", pod="schedulefeed"}'
+        values: '-1296000x90'
+    alert_rule_test:
+      - eval_time: 75m
+        alertname: DistantSignalScheduleFeedOldExtract
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: distant-signal}
+            exp_annotations:
+              summary: the CIF timetable in use is over 14 days old
+              description: "Longer than a holiday pause. Ask the supplier why nothing newer has come."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalschedulefeedoldextract
