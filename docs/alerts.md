@@ -1738,6 +1738,32 @@ schedule-ingest refused to extract an uploaded CIF delivery zip: over
 what it declares (PL-5). The timetable is not refreshed until a new upload
 replaces it. The ingest container's error log names the reason.
 
+### DistantSignalScheduleFeedOldExtract
+
+The CIF extract in use was generated more than `oldExtractWarningDays` (3,
+warning) or `oldExtractCriticalDays` (14, critical) days ago
+(`schedule_feed_accepted_extract_generated_seconds`, which schedule-ingest
+reads back from the volume after a restart). Timetable changes made since
+then are missing.
+
+The usual cause is a supplier pause, for example over Christmas: the last
+extract is delivered again every night, accepted and published as usual, and
+`schedule_feed_old_extract_accepted_total` counts it. The alert clears with
+the first newer extract.
+
+A silent day or two doesn't fire it. The feed may send nothing at all on
+Christmas Day, and after two missed nights the next extract still arrives
+within the hour the alert waits. The delivery alerts, at 30 hours, do fire
+([DistantSignalScheduleFeedMarkerStale](#distantsignalschedulefeedmarkerstale)).
+
+1. Is it a holiday? Then a warning needs nothing more.
+2. Is something still being delivered? If not, the delivery alerts
+   ([DistantSignalScheduleFeedMarkerStale](#distantsignalschedulefeedmarkerstale))
+   fire too: follow those.
+3. Is a newer extract being refused? See
+   [DistantSignalScheduleFeedZipRejected](#distantsignalschedulefeedziprejected).
+4. Otherwise ask the supplier why nothing newer has come.
+
 ### DistantSignalScheduleFeedIngestRejected
 
 schedule-ingest extracted a CIF delivery but its ingest record was refused
@@ -1891,6 +1917,11 @@ not land fires here, not only there.
    or a marker write that failed (`http`: api's answer; `db`: its
    `db_writes_total` and grants).
 3. `SELECT max(delivered_at) FROM schedule_feed_ingests;`
+
+On Christmas Day the timetable feed may simply go silent. That is expected:
+this alert, DistantSignalScheduleReferencePublishStale and the bucket's or
+SFTP's own no-delivery alert then fire together, and clear with the next
+delivery. Look into it if nothing has come by the evening of 26 December.
 
 ## schedule SFTP
 

@@ -5879,10 +5879,10 @@ scheduleFeed:
     progressStallSecs: 1800
     image:
       repository: ghcr.io/distant-signal/images/schedule-ingest
-      tag: "build.51509878572-89a1b7d3680ae0d6afb039d1b4db182b5f76ecac"
+      tag: "build.51733108469-5c09126549415474d007d3550a68faa1940685b8"
       # -- Content digest override. See api.image.digest's own comment above
       # for the full rationale; same shape here.
-      digest: "sha256:aaad9f294e433fb67ca4c8906d2d15545b7df52fe8a67fe71a298e12a9196e11"
+      digest: "sha256:679a8fb6875bd7effccdf239f7adabd9711eac88e1f2d44bbe6ffeb155e00d53"
       # -- Source repository. See api.image.source.
       source: https://github.com/Distant-Signal/ds-api
       pullPolicy: IfNotPresent
@@ -5957,8 +5957,13 @@ scheduleFeed:
     # (DistantSignalScheduleFeedZipRejected) and the previous timetable
     # stays in service. 0 disables each threshold below.
     cifChecks:
-      # -- Days the MSN Generated date may trail the delivery (a replayed
-      # old extract). Real deliveries are generated the same day.
+      # -- Days the MSN Generated date may trail the delivery before the
+      # extract counts as old. An old extract is accepted, with a warning
+      # and DistantSignalScheduleFeedOldExtract, when it is no older than the
+      # last accepted one (the supplier pauses over holidays and sends its
+      # last one again), and quarantined when there is no accepted delivery
+      # to compare it with. One older than the last accepted is always
+      # quarantined.
       maxGeneratedAgeDays: 3
       # -- Fewest schedule (BS) records an MCA may have; the real full
       # extract has ~505,000.
@@ -6164,10 +6169,10 @@ scheduleFeed:
     progressStallSecs: 7200
     image:
       repository: ghcr.io/distant-signal/images/schedule-reference
-      tag: "build.51509878572-89a1b7d3680ae0d6afb039d1b4db182b5f76ecac"
+      tag: "build.51733108469-5c09126549415474d007d3550a68faa1940685b8"
       # -- Content digest override. See api.image.digest's own comment above
       # for the full rationale; same shape here.
-      digest: "sha256:55e2ae3db59875694dcfb0d414a20758615f3daec74fac9617b0e2ddbad43134"
+      digest: "sha256:e81ffa6594f1def9d6ccb80f5b6dda8890a7127eccfd23538e0e0027e77373c3"
       # -- Source repository. See api.image.source.
       source: https://github.com/Distant-Signal/ds-api
       pullPolicy: IfNotPresent
@@ -8002,6 +8007,12 @@ metrics:
     # started, so it publishes nothing.
     # DistantSignalScheduleFeedZipRejected: schedule-ingest quarantined an
     # uploaded delivery zip within `zipRejectedWindow` (PL-5 caps).
+    # DistantSignalScheduleFeedOldExtract: the CIF extract in use was
+    # generated more than `oldExtractWarningDays` (severity `severity`) or
+    # `oldExtractCriticalDays` (`oldExtractCriticalSeverity`) days ago; only
+    # one fires at a time. schedule-ingest accepts an unchanged extract again
+    # while the supplier pauses, so nothing else reports the pause. The
+    # warning must be below the critical.
     # DistantSignalCorpusRejected: schedule-ingest refused a CORPUS extract
     # within `zipRejectedWindow` (only while scheduleFeed.corpus.enabled).
     # DistantSignalCorpusLoadFailing: schedule-ingest failed to scan
@@ -8052,6 +8063,9 @@ metrics:
       notSeededFor: 30m
       cronNotSeededAfter: 1h
       zipRejectedWindow: 6h
+      oldExtractWarningDays: 3
+      oldExtractCriticalDays: 14
+      oldExtractCriticalSeverity: critical
       staleAfterHours: 30
       corpusStaleWarningDays: 35
       corpusStaleCriticalDays: 45

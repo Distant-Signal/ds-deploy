@@ -326,7 +326,7 @@ previous timetable stays in service until a new upload replaces the zip.
 | Exactly one `RJTTF*MCA.txt` and one `RJTTF*MSN.txt` | `cif_check.rs` | `RJTTF97xMCA.txt`, `RJTTF97xMSN.txt` |
 | MCA starts with an `HD` record whose update indicator (column 47) is `F` (full extract), has no other `HD`, and ends with exactly one `ZZ` (not truncated) | `cif_check.rs` | all three |
 | Every MCA record type is a CIF one (`HD TI TA TD AA BS BX TN LO LI CR LT LN ZZ`) | `cif_check.rs` | `HD TI AA BS BX LO LI CR LT ZZ` |
-| The MSN banner has `/!! Generated: dd/mm/yyyy`, at most one day after the delivery date and at most `cifChecks.maxGeneratedAgeDays` (3) before it | `cif_check.rs` | generated the delivery day |
+| The MSN banner has `/!! Generated: dd/mm/yyyy`, at most one day after the delivery date. More than `cifChecks.maxGeneratedAgeDays` (3) before it, the extract is old: accepted with a warning when no older than the last accepted one (`DistantSignalScheduleFeedOldExtract`), refused when there is none | `cif_check.rs` | generated the delivery day |
 | `Generated` is not older than the last accepted delivery's | `cif_check.rs` | 28/09, 29/09, 30/09 |
 | At least `cifChecks.minSchedules` (100,000) `BS` records | `cif_check.rs` | 504,182 to 505,342 |
 | `BS` and `TI` counts fell by at most `cifChecks.maxRecordDropPercent` (20%) since the last accepted delivery | `cif_check.rs` | changes under 0.3% (`TI` 12,095 to 12,096) |
