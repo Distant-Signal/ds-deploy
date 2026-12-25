@@ -33,6 +33,10 @@ come from a VARIANTS render: its alerts are checked the same way, and the
 tests in scripts/alert-rules-tests/<variant>/ run against it as their
 `rules.yaml`.
 
+The distant-signal.health group renders when any of its switches is on
+(HEALTH_ALERTS). Each switch is also rendered as the only one on, so that one
+missing from the group's condition fails here instead of hiding its alerts.
+
 Needs helm on PATH (or --helm) and PyYAML (pinned in pyproject.toml's `lint`
 dependency group).
 """
@@ -198,6 +202,27 @@ VARIANTS: dict[str, list[str]] = {
     "schedule-bucket-only": ["scheduleFeed.sftp.enabled=false"],
 }
 
+# The distant-signal.health group's alerts, by their switch under
+# metrics.prometheusRule: with that switch alone on, the group has exactly
+# these.
+HEALTH_GROUP = "distant-signal.health"
+HEALTH_ALERTS: dict[str, frozenset[str]] = {
+    "postgresDown": frozenset({"DistantSignalPostgresDown"}),
+    "statefulImagePull": frozenset({"DistantSignalStatefulImagePullFailing"}),
+    "apiDatabaseDown": frozenset({"DistantSignalApiDatabaseDown"}),
+    "apiDown": frozenset({"DistantSignalApiDown"}),
+    "frontendUnstable": frozenset({"DistantSignalFrontendUnstable"}),
+    "schemaGateWaiting": frozenset({"DistantSignalSchemaGateWaiting"}),
+    "consumerDbErrors": frozenset({"DistantSignalConsumerDbCallsFailing"}),
+    "api5xx": frozenset({"DistantSignalApiPublic5xx"}),
+    "cycleStalled": frozenset(
+        {"DistantSignalAggregatorCycleFailing", "DistantSignalNotifierCycleFailing"}
+    ),
+    "darwinShadow": frozenset(
+        {"DistantSignalDarwinShadowNotRunning", "DistantSignalDarwinShadowSampleSlow"}
+    ),
+}
+
 # What a template expression in an annotation expands to, for the size
 # estimate: a typical label value, or a formatted $value.
 SAMPLE_LABEL = "x" * 24
@@ -279,6 +304,36 @@ def alerts_of(groups: Sequence[Mapping[str, object]]) -> Iterator[Alert]:
                     ).items()
                 },
             )
+
+
+def health_alerts(groups: Sequence[Mapping[str, object]]) -> frozenset[str]:
+    """Return the names of the health group's alerts; empty when it isn't rendered."""
+    return frozenset(
+        a.name for a in alerts_of([g for g in groups if g.get("name") == HEALTH_GROUP])
+    )
+
+
+def health_problems(helm: str, all_on: Sequence[Mapping[str, object]]) -> list[str]:
+    """Check HEALTH_ALERTS is complete and each switch works as the only one on."""
+    out: list[str] = []
+    listed = frozenset[str]().union(*HEALTH_ALERTS.values())
+    if differing := listed ^ health_alerts(all_on):
+        out.append(
+            f"HEALTH_ALERTS and the chart differ: {', '.join(sorted(differing))}"
+        )
+    for switch, expected in HEALTH_ALERTS.items():
+        flags = [
+            f"metrics.prometheusRule.{name}.enabled={str(name == switch).lower()}"
+            for name in HEALTH_ALERTS
+        ]
+        found = health_alerts(groups_of(render(helm, flags)))
+        if found != expected:
+            out.append(
+                f"with only {switch} on, {HEALTH_GROUP} has"
+                f" {', '.join(sorted(found)) or 'nothing'},"
+                f" expected {', '.join(sorted(expected))}"
+            )
+    return out
 
 
 def collapse(expr: str) -> str:
@@ -525,6 +580,9 @@ def main(argv: Sequence[str]) -> int:
         for problem in annotation_problems(alert) + size_problems(alert):
             print(f"{alert.name}: {problem}", file=sys.stderr)
             status = 1
+    for problem in health_problems(args.helm, groups):
+        print(problem, file=sys.stderr)
+        status = 1
     print(f"{len(alerts)} alerts checked")
     promtool: pathlib.Path | None = args.promtool
     if args.download_promtool is not None:
