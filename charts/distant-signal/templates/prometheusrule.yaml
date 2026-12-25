@@ -65,9 +65,11 @@ so that clause fired on every rollout.
 {{- $consumerDbOn := ($rule.consumerDbErrors).enabled }}
 {{- $cyclesOn := ($rule.cycleStalled).enabled }}
 {{- $api5xxOn := ($rule.api5xx).enabled }}
+{{- $apiDownOn := ($rule.apiDown).enabled }}
+{{- $frontendUnstableOn := ($rule.frontendUnstable).enabled }}
 {{- $schemaGateOn := ($rule.schemaGateWaiting).enabled }}
 {{- $imagePullOn := and ($rule.statefulImagePull).enabled (or .Values.postgresql.enabled .Values.redis.enabled) }}
-{{- $healthOn := or $postgresDownOn $apiDbDownOn $schemaGateOn $consumerDbOn $cyclesOn $api5xxOn $imagePullOn }}
+{{- $healthOn := or $postgresDownOn $apiDbDownOn $schemaGateOn $consumerDbOn $cyclesOn $api5xxOn $imagePullOn $apiDownOn $frontendUnstableOn }}
 {{- $tokenExchangeOn := and ($rule.enricherTokenExchange).enabled (include "distant-signal.enricherWif" .) }}
 {{- $enricherBatching := or (eq ((.Values.enricher.llm.batch).sweepMode | default "sync") "batch") (ne ((.Values.enricher.llm.batch).mode | default "normal") "normal") }}
 {{- $enricherBatchesOn := and ($rule.enricherBatches).enabled $enricherBatching }}
@@ -208,6 +210,75 @@ spec:
             summary: "api cannot query its database"
             description: "api's SELECT 1 probe has failed for {{ .for }}: most pages fail. See DistantSignalPostgresDown and api's log."
             runbook_url: {{ printf "%s#distantsignalapidatabasedown" $runbook | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with $rule.apiDown }}
+        {{- if .enabled }}
+        {{- /*
+        distant-signal#510: the api's Deployment has no available replica
+        (kube-state-metrics, which still answers when there is no pod). An
+        api that is gone exports nothing, so DistantSignalApiDatabaseDown
+        and the 5xx alerts stay quiet. An api that runs but stops answering
+        counts once failed readiness checks have made it NotReady. `for`
+        outlasts one restart, a Recreate deploy and a move to another node;
+        docs/alerts.md has the arithmetic. `keep_firing_for`: losing the
+        series is not a recovery. No such alert for the frontend:
+        a probe of the public URL covers it, with DNS, ingress and TLS.
+        */}}
+        - alert: DistantSignalApiDown
+          expr: |
+            max by (namespace) (kube_deployment_status_replicas_available{namespace="{{ $ns }}", deployment="{{ $fullname }}-api"}) < 1
+          for: {{ .for }}
+          keep_firing_for: {{ .keepFiringFor }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "the api is down"
+            description: "No api pod has been ready for {{ .for }}: the site has no data and nobody can log in. Check the pod's state, events and log."
+            runbook_url: {{ printf "%s#distantsignalapidown" $runbook | quote }}
+        {{- end }}
+        {{- end }}
+        {{- with $rule.frontendUnstable }}
+        {{- if .enabled }}
+        {{- /*
+        A frontend that stalls and comes back by itself is too brief for a
+        probe of the public URL. Two sources: container restarts
+        (kube-state-metrics; a deploy's new pod starts at 0) and failed
+        liveness checks (the kubelet's prober_probe_total). Summed over
+        pods, so a deploy does not hide the earlier ones. round():
+        increase() extrapolates 3 restarts to 2.99 or 3.01.
+        */}}
+        - alert: DistantSignalFrontendUnstable
+          expr: |
+            round(sum by (namespace) (increase(kube_pod_container_status_restarts_total{namespace="{{ $ns }}", pod=~"{{ $fullname }}-frontend-.*", container="frontend"}[{{ .restartsWindow }}]))) >= {{ .minRestarts }}
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+            reason: restarts
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "the website restarted {{ "{{ $value }}" }} times in {{ .restartsWindow }}"
+            description: "Each restart takes the site down for about a minute. Check its memory and the last exit reason."
+            runbook_url: {{ printf "%s#distantsignalfrontendunstable" $runbook | quote }}
+        - alert: DistantSignalFrontendUnstable
+          expr: |
+            round(sum by (namespace) (increase(prober_probe_total{namespace="{{ $ns }}", pod=~"{{ $fullname }}-frontend-.*", container="frontend", probe_type="Liveness", result="failed"}[{{ .checksWindow }}]))) >= {{ .minFailedChecks }}
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+            reason: failed_checks
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "the website failed {{ "{{ $value }}" }} health checks in {{ .checksWindow }}"
+            description: "It stops answering for a while, then recovers or is restarted. Check its memory and CPU at those times."
+            runbook_url: {{ printf "%s#distantsignalfrontendunstable" $runbook | quote }}
         {{- end }}
         {{- end }}
         {{- with $rule.schemaGateWaiting }}
