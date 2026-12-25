@@ -54,6 +54,8 @@ import re
 import shutil
 import subprocess
 import sys
+import time
+import urllib.error
 import urllib.request
 from collections.abc import Mapping, Sequence
 from typing import cast
@@ -419,6 +421,25 @@ def check_kill_switch(c: Checker, docs: Sequence[Doc]) -> None:
         )
 
 
+def fetch(url: str, attempts: int = 5) -> bytes:
+    """GET `url`; a 429, a 5xx or a dropped connection is tried again."""
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310  # a fixed https URL
+                return cast("bytes", response.read())
+        except OSError as error:  # URLError, HTTPError and TimeoutError are OSErrors
+            final = (
+                isinstance(error, urllib.error.HTTPError)
+                and error.code < 500  # noqa: PLR2004
+                and error.code != 429  # noqa: PLR2004
+            )
+            if final or attempt == attempts:
+                msg = f"{url}: {error}"
+                raise SystemExit(msg) from error
+            time.sleep(5 * 2 ** (attempt - 1))
+    raise AssertionError  # unreachable
+
+
 def download_crds(directory: pathlib.Path) -> pathlib.Path:
     """Fetch CRD_SHA256's files into `directory` (once), checksum-verified."""
     base = (
@@ -429,8 +450,7 @@ def download_crds(directory: pathlib.Path) -> pathlib.Path:
     for name, expected in CRD_SHA256.items():
         target = directory / name
         if not target.exists():
-            with urllib.request.urlopen(base + name) as response:  # noqa: S310  # a fixed https URL
-                target.write_bytes(response.read())
+            target.write_bytes(fetch(base + name))
         digest = hashlib.sha256(target.read_bytes()).hexdigest()
         if digest != expected:
             target.unlink()
