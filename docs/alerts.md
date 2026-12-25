@@ -112,6 +112,72 @@ Severity is critical because api is the only writer for every ingest path:
 while it cannot query, nothing lands, and the queues in front of it (Kafka
 retention, the Redis stream's MAXLEN) are finite.
 
+### DistantSignalApiDown
+
+The api's Deployment has had no available replica for `apiDown.for` (3m). It
+runs as one pod by default, so pages load without data and nobody can log
+in. An api that runs but no longer answers counts too, once failed readiness
+checks have made its pod NotReady. The frontend's own health check doesn't
+call the api, so it stays healthy meanwhile.
+
+1. `kubectl -n distant-signal get pods -l app.kubernetes.io/component=api`
+   and `kubectl -n distant-signal describe pod <pod>`. No pod: look at the
+   Deployment and the namespace's events. `Pending`: the node is full or
+   drained. `ImagePullBackOff`: the pin or the registry. `CrashLoopBackOff`
+   or `Running` but not ready: read the log.
+2. `kubectl -n distant-signal logs deploy/distant-signal-api`, with
+   `--previous` if the container restarted.
+3. If [DistantSignalPostgresDown](#distantsignalpostgresdown),
+   [DistantSignalApiDatabaseDown](#distantsignalapidatabasedown) or
+   [DistantSignalSchemaGateWaiting](#distantsignalschemagatewaiting) fires
+   too, that is the cause. Start there.
+4. Did it start with a deploy? Read the release's rollback notes, then roll
+   back the api's pin.
+5. The pod is `Running` and was healthy before: restart it with
+   `kubectl -n distant-signal rollout restart deploy/distant-signal-api`.
+
+**Why 3 minutes.** These gaps are normal and stay below it:
+
+| Case | Without an available pod |
+|---|---|
+| Deploy with `RollingUpdate` | none: the old pod stays until the new one is ready |
+| Deploy with `Recreate` | the old pod's grace period (35 s) plus the start |
+| One restart after failed liveness checks | up to about 75 s: 10 s between the checks, 35 s grace, 20 s to start and pass a check, 10 s `minReadySeconds` |
+| The pod moved off a drained node | the image pull plus the start |
+
+The metric and the rule are each read every 30 s, so a missing pod fires
+after 3 to 4 minutes. An api that stops answering first has to fail its
+readiness checks, which adds up to a minute. Draining the only node, or an
+api that migrates at startup for longer, does fire: the api is down. Silence
+it first. It can't fire while the cluster or its monitoring is down.
+
+It resolves 5 minutes (`apiDown.keepFiringFor`) after the api is back, so that
+losing the metric in the middle of an outage doesn't look like a recovery.
+
+### DistantSignalFrontendUnstable
+
+The website keeps getting stuck and recovering, too briefly for a probe of
+the public URL to report an outage:
+
+- `reason="restarts"`: its container restarted at least `minRestarts` (3)
+  times within `restartsWindow` (7d). A deploy is not a restart.
+- `reason="failed_checks"`: it failed at least `minFailedChecks` (20) liveness
+  checks within `checksWindow` (1d). A quiet day has a handful at
+  most.
+
+1. `kubectl -n distant-signal describe pod -l app.kubernetes.io/component=frontend`:
+   the last exit reason. `OOMKilled` is the memory limit; exit 137 with
+   `Liveness probe failed` events means it stopped answering.
+2. Compare its memory with its heap limit just before the failed checks. The
+   `api requests by frontend build` log line has both, from builds that log
+   memory.
+3. Memory normal: look at the node's CPU at the same times.
+4. To buy time, restart it at a quiet hour with
+   `kubectl -n distant-signal rollout restart deploy/distant-signal-frontend`.
+
+It stays on until the restarts or failed checks leave the window: up to 7
+days for restarts. Silence it while a known cause is being fixed.
+
 ### DistantSignalSchemaGateWaiting
 
 A service has been waiting at its schema gate for `schemaGateWaiting.for`:

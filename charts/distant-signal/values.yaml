@@ -7314,6 +7314,30 @@ metrics:
       enabled: true
       for: 2m
       severity: critical
+    # DistantSignalApiDown (critical): the api has had no available replica
+    # (kube-state-metrics) for `for`, which must outlast one restart (about
+    # 75s) and a pod moving to another node. Raise it with api.probes or
+    # api.terminationGracePeriodSeconds. It keeps firing for `keepFiringFor`
+    # after the api is back or the metric is lost, so a gap in the metrics
+    # during an outage doesn't resolve it. Runbook: docs/alerts.md.
+    apiDown:
+      enabled: true
+      for: 3m
+      keepFiringFor: 5m
+      severity: critical
+    # DistantSignalFrontendUnstable: the frontend's container restarted at
+    # least minRestarts times within `restartsWindow`, or failed at least
+    # minFailedChecks liveness checks within `checksWindow` (the kubelet's
+    # prober_probe_total). A quiet day has a handful at most.
+    # Runbook: docs/alerts.md.
+    frontendUnstable:
+      enabled: true
+      restartsWindow: 7d
+      minRestarts: 3
+      checksWindow: 1d
+      minFailedChecks: 20
+      for: 0m
+      severity: warning
     # DistantSignalSchemaGateWaiting (critical; ingest spec §14.2): a
     # service's schema gate (distant_signal_db_schema_ready) has been 0 for
     # `for`: the database lacks the newest migration in its image, or its

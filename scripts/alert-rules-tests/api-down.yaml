@@ -1,0 +1,194 @@
+# promtool unit tests for DistantSignalApiDown and
+# DistantSignalFrontendUnstable (see recorded-alerts.yaml's header for how
+# rules.yaml is rendered). Defaults: no available replica for 3m; 3 restarts
+# within 7d, or 20 failed liveness checks within 1d. Samples and evaluations
+# are 30s apart, as Prometheus scrapes and evaluates by default there.
+rule_files: [rules.yaml]
+evaluation_interval: 30s
+tests:
+  # An outage: the only pod is gone from 5m. Quiet at 7m30s, fires at 8m,
+  # a pod is back at 15m, clears 5m later. The frontend's replicas don't matter.
+  - interval: 30s
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="distant-signal", deployment="distant-signal-api"}'
+        values: '1x9 0x19 1x20'
+      - series: 'kube_deployment_status_replicas_available{namespace="distant-signal", deployment="distant-signal-frontend"}'
+        values: '1x40'
+    alert_rule_test:
+      - {eval_time: 7m30s, alertname: DistantSignalApiDown, exp_alerts: []}
+      - eval_time: 8m
+        alertname: DistantSignalApiDown
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: distant-signal}
+            exp_annotations:
+              summary: the api is down
+              description: "No api pod has been ready for 3m: the site has no data and nobody can log in. Check the pod's state, events and log."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalapidown
+      - eval_time: 19m30s
+        alertname: DistantSignalApiDown
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: distant-signal}
+            exp_annotations:
+              summary: the api is down
+              description: "No api pod has been ready for 3m: the site has no data and nobody can log in. Check the pod's state, events and log."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalapidown
+      - {eval_time: 20m, alertname: DistantSignalApiDown, exp_alerts: []}
+
+  # The metric disappears during the outage, at 15m, and comes back at 18m
+  # with the api still down: it fires throughout.
+  - interval: 30s
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="distant-signal", deployment="distant-signal-api"}'
+        values: '1x9 0x19 stale _x5 0x20'
+    alert_rule_test:
+      - eval_time: 14m30s
+        alertname: DistantSignalApiDown
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: distant-signal}
+            exp_annotations:
+              summary: the api is down
+              description: "No api pod has been ready for 3m: the site has no data and nobody can log in. Check the pod's state, events and log."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalapidown
+      - eval_time: 17m30s
+        alertname: DistantSignalApiDown
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: distant-signal}
+            exp_annotations:
+              summary: the api is down
+              description: "No api pod has been ready for 3m: the site has no data and nobody can log in. Check the pod's state, events and log."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalapidown
+      - eval_time: 18m
+        alertname: DistantSignalApiDown
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: distant-signal}
+            exp_annotations:
+              summary: the api is down
+              description: "No api pod has been ready for 3m: the site has no data and nobody can log in. Check the pod's state, events and log."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalapidown
+      - eval_time: 24m
+        alertname: DistantSignalApiDown
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: distant-signal}
+            exp_annotations:
+              summary: the api is down
+              description: "No api pod has been ready for 3m: the site has no data and nobody can log in. Check the pod's state, events and log."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalapidown
+
+  # The metric disappears for good: it fires for 5m more, then resolves.
+  - interval: 30s
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="distant-signal", deployment="distant-signal-api"}'
+        values: '1x9 0x19 stale'
+    alert_rule_test:
+      - eval_time: 19m30s
+        alertname: DistantSignalApiDown
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: distant-signal}
+            exp_annotations:
+              summary: the api is down
+              description: "No api pod has been ready for 3m: the site has no data and nobody can log in. Check the pod's state, events and log."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalapidown
+      - {eval_time: 20m, alertname: DistantSignalApiDown, exp_alerts: []}
+
+  # kube-state-metrics itself replaced during the outage: its new pod's
+  # series carries on where the old one's ended.
+  - interval: 30s
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="distant-signal", deployment="distant-signal-api", instance="old"}'
+        values: '1x9 0x2 stale'
+      - series: 'kube_deployment_status_replicas_available{namespace="distant-signal", deployment="distant-signal-api", instance="new"}'
+        values: '_x13 0x20'
+    alert_rule_test:
+      - {eval_time: 7m30s, alertname: DistantSignalApiDown, exp_alerts: []}
+      - eval_time: 8m
+        alertname: DistantSignalApiDown
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: distant-signal}
+            exp_annotations:
+              summary: the api is down
+              description: "No api pod has been ready for 3m: the site has no data and nobody can log in. Check the pod's state, events and log."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalapidown
+
+  # A RollingUpdate deploy: a second pod joins, then the old one goes.
+  - interval: 30s
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="distant-signal", deployment="distant-signal-api"}'
+        values: '1x9 2 1x30'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: DistantSignalApiDown, exp_alerts: []}
+      - {eval_time: 8m, alertname: DistantSignalApiDown, exp_alerts: []}
+      - {eval_time: 12m, alertname: DistantSignalApiDown, exp_alerts: []}
+
+  # A Recreate deploy, or one restart: 90s without a pod.
+  - interval: 30s
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="distant-signal", deployment="distant-signal-api"}'
+        values: '1x9 0x2 1x30'
+    alert_rule_test:
+      - {eval_time: 6m, alertname: DistantSignalApiDown, exp_alerts: []}
+      - {eval_time: 8m, alertname: DistantSignalApiDown, exp_alerts: []}
+      - {eval_time: 9m, alertname: DistantSignalApiDown, exp_alerts: []}
+
+  # A drained node: 2m30s until the pod runs elsewhere.
+  - interval: 30s
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="distant-signal", deployment="distant-signal-api"}'
+        values: '1x9 0x4 1x30'
+    alert_rule_test:
+      - {eval_time: 7m, alertname: DistantSignalApiDown, exp_alerts: []}
+      - {eval_time: 7m30s, alertname: DistantSignalApiDown, exp_alerts: []}
+      - {eval_time: 8m, alertname: DistantSignalApiDown, exp_alerts: []}
+      - {eval_time: 9m, alertname: DistantSignalApiDown, exp_alerts: []}
+
+  # Back for 1m30s between two restarts: the wait starts again.
+  - interval: 30s
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="distant-signal", deployment="distant-signal-api"}'
+        values: '1x9 0x2 1x2 0x2 1x30'
+    alert_rule_test:
+      - {eval_time: 8m, alertname: DistantSignalApiDown, exp_alerts: []}
+      - {eval_time: 9m30s, alertname: DistantSignalApiDown, exp_alerts: []}
+      - {eval_time: 11m, alertname: DistantSignalApiDown, exp_alerts: []}
+
+  # Three restarts in a week: the third fires
+  # it. A deploy in between starts a new pod at 0 and hides nothing.
+  - interval: 1h
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{namespace="distant-signal", pod="distant-signal-frontend-1-a", container="frontend"}'
+        values: '0x47 1x47 2x4 stale'
+      - series: 'kube_pod_container_status_restarts_total{namespace="distant-signal", pod="distant-signal-frontend-2-b", container="frontend"}'
+        values: '_x101 0x18 1x200'
+    alert_rule_test:
+      - {eval_time: 119h, alertname: DistantSignalFrontendUnstable, exp_alerts: []}
+      - eval_time: 122h
+        alertname: DistantSignalFrontendUnstable
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, reason: restarts}
+            exp_annotations:
+              summary: the website restarted 3 times in 7d
+              description: "Each restart takes the site down for about a minute. Check its memory and the last exit reason."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalfrontendunstable
+      - {eval_time: 300h, alertname: DistantSignalFrontendUnstable, exp_alerts: []}
+
+  # Failed checks per day: 2 on a quiet day, then 37. Only
+  # the frontend's liveness checks count.
+  - interval: 10m
+    input_series:
+      - series: 'prober_probe_total{namespace="distant-signal", pod="distant-signal-frontend-1-a", container="frontend", probe_type="Liveness", result="failed"}'
+        values: '0x143 2x143 39x360'
+      - series: 'prober_probe_total{namespace="distant-signal", pod="distant-signal-frontend-1-a", container="frontend", probe_type="Liveness", result="successful"}'
+        values: '0+60x650'
+      - series: 'prober_probe_total{namespace="distant-signal", pod="distant-signal-frontend-1-a", container="frontend", probe_type="Startup", result="failed"}'
+        values: '0x60 50x590'
+    alert_rule_test:
+      - {eval_time: 20h, alertname: DistantSignalFrontendUnstable, exp_alerts: []}
+      - {eval_time: 40h, alertname: DistantSignalFrontendUnstable, exp_alerts: []}
+      - eval_time: 60h
+        alertname: DistantSignalFrontendUnstable
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, reason: failed_checks}
+            exp_annotations:
+              summary: the website failed 37 health checks in 1d
+              description: "It stops answering for a while, then recovers or is restarted. Check its memory and CPU at those times."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalfrontendunstable
+      - {eval_time: 80h, alertname: DistantSignalFrontendUnstable, exp_alerts: []}
