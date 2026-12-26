@@ -2165,6 +2165,7 @@ and [docs/postgres-pitr.md](../../docs/postgres-pitr.md).
 | `metrics.prometheusRule.consumerDbErrors` | see `values.yaml` | `DistantSignalConsumerDbCallsFailing`: `enabled`, `window` (5m), `minErrors` (3), `for` (10m) and `severity` (warning). |
 | `metrics.prometheusRule.api5xx` | see `values.yaml` | `DistantSignalApiPublic5xx`: `enabled`, `window` (5m), `routeLabel` (`exported_endpoint`: the route label as Prometheus stores it behind the PodMonitor), and under `public` `ratio` (0.05), `minErrors` (3), `for` (10m) and `severity` (warning). (The `ingest` scope went with `/private` in release B.) |
 | `metrics.prometheusRule.cycleStalled` | see `values.yaml` | `DistantSignalAggregatorCycleFailing` / `DistantSignalNotifierCycleFailing`: `enabled`, `maxAgeSeconds` (900), `for` (0m) and `severity` (warning). |
+| `metrics.prometheusRule.darwinShadow` | see `values.yaml` | `DistantSignalDarwinShadowNotRunning` / `DistantSignalDarwinShadowSampleSlow`, only with `aggregator.sampleSource: shadow`: `enabled`, `window` (15m), `sampleWindow` (1h), `sampleP95Seconds` (0.5), `for` (10m) and `severity` (warning). |
 | `metrics.prometheusRule.pgbackrest` | see `values.yaml` | The pgBackRest alerts' windows, ages, `archiverSelector` and severity (see [Alerts](#alerts)). |
 | `metrics.prometheusRule.scheduledJobs` | see `values.yaml` | The scheduled-job alerts (`<fullname>-scheduled-jobs` PrometheusRule): `enabled`, `recentJobWindow` (26h), `intervalMultiple` (1.5), `minAgeSeconds` (1800), `staleFor` (10m), `pendingFor` (15m) and `severity` (see [Alerts](#alerts) and `docs/scheduled-jobs.md`). |
 
@@ -2519,6 +2520,7 @@ write loop, pinned to `replicas: 1` with `strategy: Recreate`.
 | `aggregator.pollIntervalSecs` | `60` | Recompute cadence. |
 | `aggregator.historyRetentionDays` | `7` | How long `line_status_history` rows are kept. |
 | `aggregator.progressStallSecs` | `1800` | `/livez` stall window (see `workerHealth`): one aggregation pass. |
+| `aggregator.sampleSource` | `ldbws` | `ldbws`, or `shadow` to also compare Darwin-built station samples with the departure boards, changing nothing users see (`SAMPLE_SOURCE`). See [docs/darwin-shadow.md](../../docs/darwin-shadow.md). |
 | `aggregator.dailyStatsRetentionDays` | `300` | Days `line_status_daily_stats` (LDBWS-derived) rows are kept. Must stay under 365: the RDM Live Departure Board licence requires deleting received data within a year. |
 | `aggregator.halfHourlyStatsRetentionHours` | `840` | Hours `line_status_half_hourly_stats` rows are kept (35 days). |
 | `aggregator.sampleFilterMode` | `legacy` | Which samples the delay statistics keep (`SAMPLE_FILTER_MODE`): `legacy` (the behaviour before the setting), `shadow` or `touches`. See ds-workers' [docs/sample-filter.md](https://github.com/Distant-Signal/ds-workers/blob/main/docs/sample-filter.md). |
@@ -2536,7 +2538,7 @@ write loop, pinned to `replicas: 1` with `strategy: Recreate`.
 | `aggregator.untrackedTrainsRetentionDays` | `14` | Days a `trains` row is kept when nobody tracked it (no `train_subscriptions` row references it). |
 | `aggregator.logLevel` | `info` | `RUST_LOG` value. |
 | `aggregator.extraEnv` | `[]` | Extra env vars for the container. One named like a chart-set var replaces it; the rest follow the chart's own. |
-| `aggregator.resources` | requests `100m`/`256Mi`, limit `384Mi` | Container resource requests/limits. |
+| `aggregator.resources` | requests `100m`/`256Mi`, limit `512Mi` | Container resource requests/limits. |
 | `aggregator.nodeSelector` | `{}` | Pod node selector. |
 | `aggregator.priorityClassName` | `""` | PriorityClass of these pods; `""` for `global.priorityClassName`. See "Pod priority". |
 | `aggregator.tolerations` | `[]` | Pod tolerations. |
@@ -3737,6 +3739,8 @@ recording rules (`distant_signal:*`) in the same group, so the alert's
 | `DistantSignalApiPublic5xx` | warning | More than 5% of api's public requests (every route but `/metrics`, `/public/health`, `/public/ready` and unmatched paths) answered 5xx over 5m, with at least 3 of them, for 10m (`http_requests_total` by `exported_endpoint`). A dependency-unavailable 503 counts. |
 | `DistantSignalAggregatorCycleFailing` | warning | No successful aggregation cycle for 15m (`aggregator_last_success_timestamp_seconds{cycle}`, the process start until the first success; `aggregator_cycles_total{cycle,result}` counts both outcomes). |
 | `DistantSignalNotifierCycleFailing` | warning | No successful run of a notifier loop (`line_status`, `forward_queue`, `skip_check`; not the hourly `template_sweep`) for 15m (`notifier_last_success_timestamp_seconds{cycle}`). |
+| `DistantSignalDarwinShadowNotRunning` | warning | With `aggregator.sampleSource: shadow`: no shadow cycle ended `ok` or `stale_feed` for 15m (`aggregator_darwin_shadow_cycles_total{result}`), an aggregator image without shadow mode included. |
+| `DistantSignalDarwinShadowSampleSlow` | warning | With shadow mode: the p95 of `aggregator_darwin_sample_query_seconds` over 1h is above 500 ms for 10m. |
 | `DistantSignalMovementLagHigh` | warning | A consumer group's `movement_relay_stream_lag` plus `movement_relay_stream_pending` (delivered but un-ACKed: a consumer whose downstream fails keeps reading, so its backlog sits in pending) is above 25% of the stream cap (`movement_relay_stream_maxlen`, falling back to `movementRelay.streamMaxLen`) for 10m. |
 | `DistantSignalMovementLagCritical` | critical | The same, above 50%. |
 | `DistantSignalMovementLagGrowing` | warning | A group's lag has a positive `deriv` and grew by more than 5000 entries over 30m, for 10m. Lag never reads 0, so neither alert is on `> 0`. |

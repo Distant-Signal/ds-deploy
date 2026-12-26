@@ -65,9 +65,10 @@ so that clause fired on every rollout.
 {{- $consumerDbOn := ($rule.consumerDbErrors).enabled }}
 {{- $cyclesOn := ($rule.cycleStalled).enabled }}
 {{- $api5xxOn := ($rule.api5xx).enabled }}
+{{- $darwinShadowOn := and ($rule.darwinShadow).enabled (eq .Values.aggregator.sampleSource "shadow") }}
 {{- $schemaGateOn := ($rule.schemaGateWaiting).enabled }}
 {{- $imagePullOn := and ($rule.statefulImagePull).enabled (or .Values.postgresql.enabled .Values.redis.enabled) }}
-{{- $healthOn := or $postgresDownOn $apiDbDownOn $schemaGateOn $consumerDbOn $cyclesOn $api5xxOn $imagePullOn }}
+{{- $healthOn := or $postgresDownOn $apiDbDownOn $schemaGateOn $consumerDbOn $cyclesOn $api5xxOn $imagePullOn $darwinShadowOn }}
 {{- $tokenExchangeOn := and ($rule.enricherTokenExchange).enabled (include "distant-signal.enricherWif" .) }}
 {{- $enricherBatching := or (eq ((.Values.enricher.llm.batch).sweepMode | default "sync") "batch") (ne ((.Values.enricher.llm.batch).mode | default "normal") "normal") }}
 {{- $enricherBatchesOn := and ($rule.enricherBatches).enabled $enricherBatching }}
@@ -358,6 +359,36 @@ spec:
             summary: "no successful notifier {{ "{{ $labels.cycle }}" }} cycle for {{ "{{ $value | humanizeDuration }}" }}"
             description: "Push notifications for this loop are not being decided or sent. Check the notifier's log and Postgres."
             runbook_url: {{ printf "%s#distantsignalnotifiercyclefailing" $runbook | quote }}
+        {{- end }}
+        {{- end }}
+        {{- if $darwinShadowOn }}
+        {{- with $rule.darwinShadow }}
+        - alert: DistantSignalDarwinShadowNotRunning
+          expr: |
+            (sum by (namespace) (increase(distant_signal_aggregator_darwin_shadow_cycles_total{namespace="{{ $ns }}", result=~"ok|stale_feed"}[{{ .window }}])) or label_replace(vector(0), "namespace", "{{ $ns }}", "", "")) == 0
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "no completed Darwin shadow cycle for {{ .window }}"
+            description: "No comparison data is being collected. Users are not affected. Check the aggregator's log and image."
+            runbook_url: {{ printf "%s#distantsignaldarwinshadownotrunning" $runbook | quote }}
+        - alert: DistantSignalDarwinShadowSampleSlow
+          expr: |
+            histogram_quantile(0.95, sum by (namespace, le) (increase(distant_signal_aggregator_darwin_sample_query_seconds_bucket{namespace="{{ $ns }}"}[{{ .sampleWindow }}]))) > {{ .sampleP95Seconds }}
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "Darwin sample p95 is {{ "{{ $value | humanizeDuration }}" }}"
+            description: "Over the target: database reads every minute. If it stays, set aggregator.sampleSource to ldbws."
+            runbook_url: {{ printf "%s#distantsignaldarwinshadowsampleslow" $runbook | quote }}
         {{- end }}
         {{- end }}
     {{- end }}

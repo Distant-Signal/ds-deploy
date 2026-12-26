@@ -1,0 +1,78 @@
+# promtool unit tests for the Darwin shadow alerts (see
+# recorded-alerts.yaml's header for how rules.yaml is rendered).
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  # Cycles stop succeeding at 30m: only `error` rises after that.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_aggregator_darwin_shadow_cycles_total{namespace="distant-signal", pod="a", result="ok"}'
+        values: '0+1x30 30x40'
+      - series: 'distant_signal_aggregator_darwin_shadow_cycles_total{namespace="distant-signal", pod="a", result="error"}'
+        values: '0x30 1+1x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DistantSignalDarwinShadowNotRunning
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: DistantSignalDarwinShadowNotRunning
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: no completed Darwin shadow cycle for 15m
+              description: "No comparison data is being collected. Users are not affected. Check the aggregator's log and image."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwinshadownotrunning
+  # The nightly feed gap: 40 minutes of `stale_feed` alone, then `ok` again.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_aggregator_darwin_shadow_cycles_total{namespace="distant-signal", pod="a", result="ok"}'
+        values: '0+1x30 30x39 31+1x30'
+      - series: 'distant_signal_aggregator_darwin_shadow_cycles_total{namespace="distant-signal", pod="a", result="stale_feed"}'
+        values: '0x30 1+1x39 40x30'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: DistantSignalDarwinShadowNotRunning
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: DistantSignalDarwinShadowNotRunning
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: DistantSignalDarwinShadowNotRunning
+        exp_alerts: []
+  # No series at all (an image without shadow mode).
+  - interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DistantSignalDarwinShadowNotRunning
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: no completed Darwin shadow cycle for 15m
+              description: "No comparison data is being collected. Users are not affected. Check the aggregator's log and image."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwinshadownotrunning
+  # Every sample within 0.25 s: quiet. Then every one between 1 s and 2.5 s.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_aggregator_darwin_sample_query_seconds_bucket{namespace="distant-signal", le="0.25"}'
+        values: '0+1x60 60x120'
+      - series: 'distant_signal_aggregator_darwin_sample_query_seconds_bucket{namespace="distant-signal", le="0.5"}'
+        values: '0+1x60 60x120'
+      - series: 'distant_signal_aggregator_darwin_sample_query_seconds_bucket{namespace="distant-signal", le="1"}'
+        values: '0+1x60 60x120'
+      - series: 'distant_signal_aggregator_darwin_sample_query_seconds_bucket{namespace="distant-signal", le="2.5"}'
+        values: '0+1x180'
+      - series: 'distant_signal_aggregator_darwin_sample_query_seconds_bucket{namespace="distant-signal", le="+Inf"}'
+        values: '0+1x180'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: DistantSignalDarwinShadowSampleSlow
+        exp_alerts: []
+      - eval_time: 150m
+        alertname: DistantSignalDarwinShadowSampleSlow
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: Darwin sample p95 is 2.425s
+              description: "Over the target: database reads every minute. If it stays, set aggregator.sampleSource to ldbws."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwinshadowsampleslow
