@@ -540,6 +540,9 @@ OVERRIDES: Mapping[tuple[str, str], tuple[str, str]] = {
     # The api's own role's pool (perService.api.maxConnections, spec §6.6;
     # the observed peak is 6), where the code's default is the shared pool.
     ("api", "DATABASE_MAX_CONNECTIONS"): ("16", "50"),
+    # Six journey searches at once (api.tripPlanSlots), with a memory limit
+    # to match.
+    ("api", "TRIP_PLAN_SLOTS"): ("6", "4"),
     ("full-coverage-consumer", "FULL_COVERAGE_LINE_MEMBERSHIP"): ("scope", "legacy"),
     ("full-coverage-consumer", "REDIS_URL"): REDIS,
     ("ingest-writer", "INGEST_WRITER_LOOPS"): ("true", "false"),

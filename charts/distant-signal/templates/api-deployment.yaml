@@ -548,6 +548,12 @@ with api.extraEnv, which replaces an entry of the same name.
               value: {{ .Values.api.tripPlanGraphCache.snapshotMaxAgeSecs | quote }}
             - name: TRIP_PLAN_SNAPSHOT_SPLIT_VERSION
               value: {{ .Values.api.tripPlanGraphCache.snapshotSplitVersion | quote }}
+            {{- $slots := toString .Values.api.tripPlanSlots }}
+            {{- if not (regexMatch "^([1-9]|[1-5][0-9]|6[0-4])$" $slots) }}
+            {{- fail (printf "api.tripPlanSlots is %q: it must be a whole number from 1 to 64." $slots) }}
+            {{- end }}
+            - name: TRIP_PLAN_SLOTS
+              value: {{ $slots | quote }}
             - name: TRIP_PLAN_MAX_WAYPOINTS
               value: {{ .Values.api.tripPlanMaxWaypoints | quote }}
             - name: TRIP_PLAN_ROAD_WATER_CHANGE_MINUTES

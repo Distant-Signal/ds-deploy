@@ -517,6 +517,44 @@ jobs:
           done
           echo "planner station groups render OK"
 
+      # Journey searches at once (api.tripPlanSlots): the api would warn and
+      # use its own default for a value outside 1 to 64, so the render fails.
+      - name: helm template (planner slots)
+        run: |
+          set -euo pipefail
+          base=(
+            -f charts/distant-signal/ci/ingest-prereqs.yaml
+            --set trustConsumer.kafka.brokers=kafka.example.com:9094
+            --set trustConsumer.kafka.topic=test-topic
+            --set trustConsumer.kafka.saslMechanism=PLAIN
+            --set enricher.llm.baseUrl=http://llm.example.com/v1
+            --set enricher.llm.model=test-model
+            --set api.sso.issuerUrl=https://sso.example.com
+            --set api.sso.clientId=test-client
+            --set api.sso.clientSecret=test-secret
+            --set api.sso.redirectUrl=https://app.example.com/callback
+            --set api.sso.postLoginRedirectUrl=https://app.example.com/
+          )
+          render() { helm template distant-signal charts/distant-signal "${base[@]}" "$@"; }
+          fail() { echo "$1" >&2; exit 1; }
+          want() {
+            local got
+            got=$(grep -A1 -E "name: TRIP_PLAN_SLOTS\$" <<<"$1" | sed -n 2p | tr -d ' ')
+            [[ "${got}" == "value:\"$2\"" ]] || fail "TRIP_PLAN_SLOTS must render $2, got ${got}"
+          }
+          out=$(render)
+          want "${out}" 6
+          for good in 1 4 64; do
+            out=$(render --set "api.tripPlanSlots=${good}")
+            want "${out}" "${good}"
+          done
+          for bad in 0 65 100 -1 2.5 abc null; do
+            # shellcheck disable=SC2310 # render is expected to fail here; that failure is the assertion
+            if err=$(render --set "api.tripPlanSlots=${bad}" 2>&1 >/dev/null); then fail "api.tripPlanSlots=${bad} rendered"; fi
+            grep -qF "api.tripPlanSlots is" <<<"${err}" || fail "the failure must name api.tripPlanSlots: ${err}"
+          done
+          echo "planner slots render OK"
+
       # Release B (ingest phase 5, docs/ingest-phase5-runbook.md): every
       # producer has only its db or stream sink and every internal reader
       # its direct read; no /private URL, internal OAuth credential,
