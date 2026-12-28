@@ -386,8 +386,8 @@ spec:
             {{- toYaml . | nindent 12 }}
             {{- end }}
           annotations:
-            summary: "Darwin sample p95 is {{ "{{ $value | humanizeDuration }}" }}"
-            description: "Over the target: database reads every minute. If it stays, set aggregator.sampleSource to ldbws."
+            summary: "Darwin sample build p95 is {{ "{{ $value | humanizeDuration }}" }}"
+            description: "Queries, decoding and building the boards, once a minute. Users are not affected. If it stays, set aggregator.sampleSource to ldbws."
             runbook_url: {{ printf "%s#distantsignaldarwinshadowsampleslow" $runbook | quote }}
         {{- end }}
         {{- end }}
