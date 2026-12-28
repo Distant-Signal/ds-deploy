@@ -2305,6 +2305,7 @@ release after, setting one fails the render:
 | `api.tripPlanGraphCache.snapshot` | `false` | DS-235: build one timetable snapshot per schedule publish or transit feed in the prewarm loop (a minute or so of reads, one api process at a time under an advisory lock), store it in `planner_snapshots` (gzip JSON, tens of MB; the newest two kept) and build every date's graph from it instead of a ~490k-row read. Rebuilt after `maxAgeSecs`. Needs `prewarmIntervalSecs` above 0. |
 | `api.tripPlanGraphCache.snapshotMaxAgeSecs` | `86400` | The snapshot's own freshness limit (`TRIP_PLAN_SNAPSHOT_MAX_AGE_SECS`), apart from `maxAgeSecs`: a stored snapshot younger than this is reused rather than rebuilt (saves about half the daily rebuilds). The marker only moves on a complete publish, so the planner may lag a failed partial publish for up to this long. |
 | `api.tripPlanGraphCache.snapshotSplitVersion` | `false` | Split the snapshot by version (`TRIP_PLAN_SNAPSHOT_SPLIT_VERSION`). Off: one snapshot, as before. |
+| `api.tripPlanSlots` | `6` | Journey searches the api runs at once (`TRIP_PLAN_SLOTS`, 1 to 64; the render fails outside it; the api's own default is 4). `/Trips/plan`, re-plans of saved journeys and the graph prewarm share them; a request that finds none free gets a 503. More slots mean more searches at once, each slower on a busy node. Peak memory of the whole process with 6 was 0.9 GiB at worst in a benchmark, against the 1.5 GiB limit in `api.resources`: raise that limit with this value. |
 | `api.tripPlanMaxWaypoints` | `20` | Most `?waypoints=` one `/Trips/plan` request may name (clamped to 1-20). |
 | `api.tripPlanRoadWaterChangeMinutes` | `5` | Extra minutes `/Trips/plan` adds to a change on each bus or ferry side of it (clamped to 0-30): bus-to-train +N, bus-to-bus +2N, never at the start or end of the journey. |
 | `api.tripPlanDefaultMaxChanges` | `null` | Default `maxChanges` `/Trips/plan` searches with when a request names none (`TRIP_PLAN_DEFAULT_MAX_CHANGES`, clamped to 2-12). Null leaves the env unset, so the api's own default applies (8). Rollback to the earlier default: set `4`. |
@@ -2384,7 +2385,7 @@ release after, setting one fails the render:
 | `api.malloc.arenaMax` | `"2"` | `MALLOC_ARENA_MAX`: caps glibc's retained per-arena memory. |
 | `api.malloc.mmapThreshold` | `"131072"` | `MALLOC_MMAP_THRESHOLD_` in bytes: allocations at least this large are returned to the OS on free. |
 | `api.extraEnv` | `[]` | Extra env vars for the container. One named like a chart-set var replaces it; the rest follow the chart's own. |
-| `api.resources` | requests `200m`/`512Mi`, limit `1Gi` | Container resource requests/limits, sized from production (working set p95 about 300Mi, max 500Mi over 20 days; the resource-tuning study's request, limit twice it). |
+| `api.resources` | requests `200m`/`512Mi`, limit `1536Mi` | Container resource requests/limits. The request is sized from production (working set p95 about 300Mi, max 500Mi over 20 days), the limit from the 0.9 GiB benchmark peak of six journey searches at once (`api.tripPlanSlots`). |
 | `api.nodeSelector` | `{}` | Pod node selector. |
 | `api.priorityClassName` | `""` | PriorityClass of these pods; `""` for `global.priorityClassName`. See "Pod priority". |
 | `api.tolerations` | `[]` | Pod tolerations. |

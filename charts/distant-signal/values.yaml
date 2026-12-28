@@ -1630,7 +1630,7 @@ api:
     # -- The build tag (`build.<run id>-<commit>`), bumped with `digest` by
     # Renovate's ds-images group (renovate.json5). Empty means "use the
     # chart's appVersion".
-    tag: "build.52353962077-1d0868ea3ccb657de6c0cf25ea28ca665fa0f12b"
+    tag: "build.52369228626-9b18f7d7fb7aa9f98e26af520255125fafa6ac94"
     # -- Exact content digest (sha256:<64 hex chars>) of the pinned build.
     # When set, `distant-signal.image` (templates/_helpers.tpl) renders
     # `<repository>@<digest>`, ignoring `tag`/`appVersion` entirely --
@@ -1643,7 +1643,7 @@ api:
     # (repo split spec §5.4): ds-images for the services, ds-core for
     # ds-migrate. To hold one service back, revert its tag and digest in a
     # PR. Empty falls back to tag/appVersion.
-    digest: "sha256:3703878e0917a1006e28656e651c45c34313f1df106b54a4cfc3eb6427f30613"
+    digest: "sha256:424664a92a212b4917770d84a64162d62b777d6a8cf90001a0ef567b0a9b9cfc"
     # -- The repository this image is built from, as its
     # `org.opencontainers.image.source` label says: the api's
     # `/public/version` lists it (AGPL-3.0 §13), and release-order.py
@@ -2097,6 +2097,14 @@ api:
     # -- Split the snapshot by version (TRIP_PLAN_SNAPSHOT_SPLIT_VERSION).
     # Off: one snapshot, as before.
     snapshotSplitVersion: false
+  # -- Journey searches the api runs at once (TRIP_PLAN_SLOTS, 1 to 64; the
+  # render fails outside it): /Trips/plan requests, re-plans of saved
+  # journeys and the graph prewarm share them, and a request that finds none
+  # free gets a 503. A search is one thread's work, so more slots mean more
+  # searches at once, each slower on a busy node. The api's own default is 4.
+  # Each can hold two dates' graphs (about 90 MB) that no other search
+  # shares: raise api.resources' memory limit with this.
+  tripPlanSlots: 6
   # -- Most `?waypoints=` one /Trips/plan request may name (1-20; values
   # outside are clamped). Waypoints are searched as one journey whose cost
   # grows with their number; 20 measured under ~0.35 s (fastest) and ~2 s
@@ -2623,12 +2631,16 @@ api:
   # no OOM. 512Mi is the study's request; 1Gi is twice that and 2x the
   # 20-day max. These replace the 1Gi/3Gi stopgap (the production
   # overrides from the 2026-09-26 OOMs, at the old 512Mi/1536Mi).
+  #
+  # The limit is now 1536Mi, for six searches at once (tripPlanSlots): the
+  # whole process peaked at 0.9GiB in a benchmark with all six on two dates
+  # each that no other search shared, and 1.5 times that is about 1.4GiB.
   resources:
     requests:
       cpu: 200m
       memory: 512Mi
     limits:
-      memory: 1Gi
+      memory: 1536Mi
   nodeSelector: {}
   # -- PriorityClass of these pods, or "" for `global.priorityClassName`
   # (chart README, "Pod priority").
@@ -6484,10 +6496,10 @@ railMcp:
 frontend:
   image:
     repository: ghcr.io/distant-signal/images/frontend
-    tag: "build.52306997527-88e2e1b2b42bad7facf0cdeac5b9b4e221c5c6ac"
+    tag: "build.52367339623-4f0afe5fa8febe934ed88da3fc01328ea4f07910"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:e35d1f41f083d0e08ef05a9fd7ab02ce7d59da8b9058a28068cb9a724d2b3cfb"
+    digest: "sha256:35edad08aefc21defbcdfeb722ff8a6b8a4970fbc67b4e491ed40aaad349cd46"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/distant-signal
     pullPolicy: IfNotPresent
