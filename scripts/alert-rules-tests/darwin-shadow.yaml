@@ -51,28 +51,32 @@ tests:
               summary: no completed Darwin shadow cycle for 15m
               description: "No comparison data is being collected. Users are not affected. Check the aggregator's log and image."
               runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwinshadownotrunning
-  # Every sample within 0.25 s: quiet. Then every one between 1 s and 2.5 s.
+  # An hour of builds between 0.5 s and 1 s, an hour between 1 s and 2.5 s,
+  # then all between 2.5 s and 5 s: only the last is over the limit.
   - interval: 1m
     input_series:
-      - series: 'distant_signal_aggregator_darwin_sample_query_seconds_bucket{namespace="distant-signal", le="0.25"}'
-        values: '0+1x60 60x120'
       - series: 'distant_signal_aggregator_darwin_sample_query_seconds_bucket{namespace="distant-signal", le="0.5"}'
-        values: '0+1x60 60x120'
+        values: '0x240'
       - series: 'distant_signal_aggregator_darwin_sample_query_seconds_bucket{namespace="distant-signal", le="1"}'
-        values: '0+1x60 60x120'
+        values: '0+1x60 60x180'
       - series: 'distant_signal_aggregator_darwin_sample_query_seconds_bucket{namespace="distant-signal", le="2.5"}'
-        values: '0+1x180'
+        values: '0+1x120 120x120'
+      - series: 'distant_signal_aggregator_darwin_sample_query_seconds_bucket{namespace="distant-signal", le="5"}'
+        values: '0+1x240'
       - series: 'distant_signal_aggregator_darwin_sample_query_seconds_bucket{namespace="distant-signal", le="+Inf"}'
-        values: '0+1x180'
+        values: '0+1x240'
     alert_rule_test:
       - eval_time: 60m
         alertname: DistantSignalDarwinShadowSampleSlow
         exp_alerts: []
-      - eval_time: 150m
+      - eval_time: 120m
+        alertname: DistantSignalDarwinShadowSampleSlow
+        exp_alerts: []
+      - eval_time: 210m
         alertname: DistantSignalDarwinShadowSampleSlow
         exp_alerts:
           - exp_labels: {severity: warning, namespace: distant-signal}
             exp_annotations:
-              summary: Darwin sample p95 is 2.425s
-              description: "Over the target: database reads every minute. If it stays, set aggregator.sampleSource to ldbws."
+              summary: Darwin sample build p95 is 4.875s
+              description: "Queries, decoding and building the boards, once a minute. Users are not affected. If it stays, set aggregator.sampleSource to ldbws."
               runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaldarwinshadowsampleslow

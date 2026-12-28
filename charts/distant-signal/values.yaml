@@ -7387,12 +7387,18 @@ metrics:
     # normally silent for a while each night.
     # DistantSignalDarwinShadowSampleSlow: the p95 of
     # aggregator_darwin_sample_query_seconds over `sampleWindow` is above
-    # sampleP95Seconds, for `for`.
+    # sampleP95Seconds, for `for`. That metric times a whole sample build
+    # (several queries, decoding their rows, building the boards), not one
+    # query. Keep sampleP95Seconds on a bucket edge (1, 2.5, 5 or 10): 2.5
+    # means that more than 5% of the builds took over 2.5 s, while between
+    # two edges the p95 is a guess. It is well above a normal build, with
+    # room for a busy weekday; review it after a full working week in shadow
+    # mode (docs/darwin-shadow.md, "Sample time").
     darwinShadow:
       enabled: true
       window: 15m
       sampleWindow: 1h
-      sampleP95Seconds: 0.5
+      sampleP95Seconds: 2.5
       for: 10m
       severity: warning
     # Needs movementRelay.enabled (all rules in this group read

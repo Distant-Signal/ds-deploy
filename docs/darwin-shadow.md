@@ -26,7 +26,8 @@ should use one, totals included.
    has to raise it. Shadow mode holds a second set of samples in the same
    process, so a memory kill would take the live aggregator down with it. The
    estimated peak is 200 to 250Mi, not yet measured.
-4. The sample query is fast enough: under 500 ms. This approximates the
+4. The sample query is fast enough: under 500 ms of `EXPLAIN ANALYZE`
+   execution time. No alert checks this figure. This approximates the
    reads of one cycle, from the Darwin feed and the station reference tables
    only, for the line catalogue's sample stations. List them from a ds-core
    checkout at the aggregator's release:
@@ -64,9 +65,8 @@ should use one, totals included.
    ROLLBACK;
    ```
 
-   The plan must use `darwin_calls_tiploc_ssd_ptd`. The aggregator then
-   builds the sample in memory, so its own timing
-   (`aggregator_darwin_sample_query_seconds`) is higher than this.
+   The plan must use `darwin_calls_tiploc_ssd_ptd`. The aggregator's own
+   timing is higher and is not held to 500 ms: see [Sample time](#sample-time).
 
 ## Turning it on
 
@@ -78,6 +78,28 @@ defaults. The aggregator restarts. Then, within 15 minutes:
 - `distant_signal_aggregator_darwin_shadow_cycles_total{result="ok"}` rises;
 - neither `DistantSignalDarwinShadow*` alert fires
   ([alerts.md](alerts.md#distantsignaldarwinshadownotrunning)).
+
+## Sample time
+
+`distant_signal_aggregator_darwin_sample_query_seconds` times one whole sample
+build, once a minute: several queries, sending and decoding their rows, and
+building the boards.
+
+`DistantSignalDarwinShadowSampleSlow` fires when more than 5% of an hour's
+builds take over 2.5 s. A build harms nothing users see at that length: it
+has its own task, and 2.5 s a minute keeps one database connection busy 4% of
+the time. Cycles are only lost at 45 s. The limit is well above a normal
+build, with room for a busy weekday, and is one of the histogram's bucket
+edges (1, 2.5, 5, 10), where the p95 is exact.
+
+Review it after a full working week in shadow mode. Read the share of builds
+over each edge, not only the p95:
+
+```promql
+sum by (le) (increase(distant_signal_aggregator_darwin_sample_query_seconds_bucket[1h]))
+```
+
+If normal builds come close to 2.5 s, the next edge is 5 s.
 
 ## Memory
 

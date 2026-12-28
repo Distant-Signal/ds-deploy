@@ -304,17 +304,37 @@ LDBWS still decides every status. What is lost is comparison data.
 
 ### DistantSignalDarwinShadowSampleSlow
 
-Rendered only with `aggregator.sampleSource: shadow`. Building the Darwin
-sample takes longer than `darwinShadow.sampleP95Seconds` at the 95th
-percentile (`distant_signal_aggregator_darwin_sample_query_seconds`). It
-runs on its own task, so line statuses are not delayed, but it reads many
-rows from Postgres every minute.
+Rendered only with `aggregator.sampleSource: shadow`. Over the last hour,
+more than 5% of the Darwin sample builds took longer than
+`darwinShadow.sampleP95Seconds` (2.5 s). At one build a minute, four slow ones
+are enough, and they count for an hour. Soon after shadow mode is first
+turned on, a single slow build can fire it, until there are about 20 builds in
+the window.
 
-1. Check both `darwin_calls` indexes are valid
+`distant_signal_aggregator_darwin_sample_query_seconds` times a whole build,
+despite its name: the feed's freshness, the queries for the trains and all
+their calls, sending and decoding those rows, and building the boards in
+memory. It is not the time of one SQL query: the 500 ms check in
+[Darwin shadow sampling](darwin-shadow.md#before-turning-it-on) is separate
+and is run by hand. A build that fails or passes the cycle's 45 s limit is
+not in this metric; `aggregator_darwin_shadow_cycles_total` counts it as
+`error` or `timeout`.
+
+Nothing users see waits for it: the build has its own task. The limit is an
+early sign that it is costing the database much more than it did, well
+before cycles are lost at 45 s.
+
+1. See whether it is still slow, as a mean:
+   `rate(distant_signal_aggregator_darwin_sample_query_seconds_sum[15m]) / rate(distant_signal_aggregator_darwin_sample_query_seconds_count[15m])`.
+   If it is back to normal, the alert clears within the hour.
+2. Check both `darwin_calls` indexes are valid
    ([Darwin shadow sampling](darwin-shadow.md#before-turning-it-on)).
-2. Check whether the database is slow for everything
+3. Check whether the database or the node is slow for everything
    ([database](#database)).
-3. If it stays, set `aggregator.sampleSource` to `ldbws` and record the
+4. If neither explains it, time the SQL alone with the query in
+   [Darwin shadow sampling](darwin-shadow.md#before-turning-it-on). If that is
+   still under 500 ms, the time goes on the rows or the boards.
+5. If it stays, set `aggregator.sampleSource` to `ldbws` and record the
    timing on the rollout issue.
 
 ## movement-events
