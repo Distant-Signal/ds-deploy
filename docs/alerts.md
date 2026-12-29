@@ -1802,24 +1802,85 @@ ingest-writer's WARN log for the rows, and see
 
 ### DistantSignalArchiveExpiryErrors
 
-Cold-archive expiry hit errors (`aggregator_archive_expiry_errors_total{stage}`):
-a failed LIST or DELETE, or a key refused by the pre-delete check. Expired
-objects stay until a run succeeds. Check the object store and the
-aggregator's "archive expiry" logs. See
-[object expiry](https://github.com/Distant-Signal/ds-workers/blob/main/docs/cold-archive.md#object-expiry).
+Cold-archive expiry runs have failed, with no clean run since, for
+`failingFor` (3h). `aggregator_archive_expiry_consecutive_failed_runs` counts
+them and goes back to 0 at a clean run. A failed run is retried after 5
+minutes, then 10, 20, 40 and every 60, so a fault that ends within about two
+hours never gets this far. The alert fires 3h after the first failed run, or up
+to 7h after the last clean one if that is later, as a clean run in the last 4h
+keeps it quiet. A fault is only seen at the next run, up to
+`archive.expiry.intervalSecs` after it starts. Expired objects may stay until a
+run is clean.
+
+1. `sum by (stage) (increase(distant_signal_aggregator_archive_expiry_errors_total[6h]))`:
+   - `list`: the object store is unreachable or refuses the LIST.
+   - `delete`: it refuses or fails DELETEs. Check the credentials' rights.
+   - `refused`: see
+     [DistantSignalArchiveExpiryRefusedKey](#distantsignalarchiveexpiryrefusedkey).
+2. The aggregator's "archive expiry" logs name the keys (the first 20 a run)
+   and, on "failures not yet cleared by a clean run", the next try
+   (`retry_in_secs`).
+3. No new errors, and `retry_in_secs` is hours: the retry is waiting for delete
+   allowance. A failed run and its retries share
+   `archive.expiry.maxDeletesPerRun`, so a run that spent it, or a retry that
+   ran out before it got through every expired object, waits for up to
+   `archive.expiry.intervalSecs` before a run can settle the failure. The alert
+   stays on until then and clears by itself if that run is clean. Nothing needs
+   doing unless it fails too. Don't restart the aggregator to skip the wait: it
+   forgets what was spent, so it could delete up to twice the cap.
+4. `retry_in_secs` was short but no "archive expiry run complete" followed: the
+   retry is stuck. See
+   [DistantSignalArchiveExpiryStalled](#distantsignalarchiveexpirystalled).
+
+See [object expiry](https://github.com/Distant-Signal/ds-workers/blob/main/docs/cold-archive.md#object-expiry).
+
+### DistantSignalArchiveExpiryStalled
+
+No expiry run has been clean for `archive.expiry.intervalSecs` plus 6h (at
+least 30h), or none is on record, and none has reported a failure, for
+`stalledFor` (6h). A run is stuck, or is taking many hours. Just after expiry is
+first enabled no earlier run is on record, so the alert then means the first
+run has taken over 6h.
+
+1. The aggregator's log: "archive expiry run complete" is the end of a run.
+   Look for the last one, and for "archive expiry" lines after it.
+2. `increase(distant_signal_aggregator_archive_expiry_objects_deleted_total[1h])`:
+   above 0 means a slow run that is still deleting. Wait, or lower
+   `archive.expiry.maxDeletesPerRun`.
+3. Nothing is moving: check the object store, then restart the aggregator, which
+   starts a new run at once.
+
+This alert and DistantSignalArchiveExpiryErrors read metrics from the
+aggregator, so neither sees a pod that dies before its first scrape. If no pod
+lives long enough to be scraped, both go quiet a few hours after the last
+sample, and so does
+[DistantSignalAggregatorCycleFailing](#distantsignalaggregatorcyclefailing).
+Only your cluster's own crash-loop alert, if any, catches that.
+
+### DistantSignalArchiveExpiryRefusedKey
+
+The check right before each DELETE refused a key
+(`aggregator_archive_expiry_errors_total{stage="refused"}`). The key was not
+deleted. The aggregator lists only keys that pass the same layout and date
+checks and refuses to start on a protected prefix, so a refusal is a bug: read
+the "refusing to delete a key" log lines and fix it in ds-workers. If in doubt
+set `archive.expiry.dryRun: true` meanwhile. The alert lasts until the pod that
+refused the key is replaced, plus `archive.expiry.intervalSecs` + 2h.
 
 ### DistantSignalArchiveExpiryUnmatchedKeys
 
 Expiry listed keys under an archive table prefix that do not match the archive
-layout (`aggregator_archive_expiry_skipped_unmatched_total{table}`). They are
-never deleted. Something other than the aggregator writes there, or the prefix
-is shared; the aggregator logs the first keys each run.
+layout (`aggregator_archive_expiry_skipped_unmatched_total{table}`) within the
+last `archive.expiry.intervalSecs` + 2h. They are never deleted. Something other
+than the aggregator writes there, or the prefix is shared; the aggregator logs
+the first keys each run. It clears that long after the last run that saw one.
 
 ### DistantSignalArchiveExpiryCapReached
 
-An expiry run found more expired objects than
-`archive.expiry.maxDeletesPerRun` and stopped at the cap (in dry-run: would
-have). Expected once after a long outage or a retention cut; otherwise check
+An expiry run within the last `archive.expiry.intervalSecs` + 2h found more
+expired objects than it could delete: `archive.expiry.maxDeletesPerRun`, or, for
+the retry of a failed run, what was left of it (in dry-run: would have).
+Expected once after a long outage or a retention cut; otherwise check
 `aggregator_archive_expiry_candidates` before raising the cap.
 
 ### DistantSignalArchiveExpiryOverdue

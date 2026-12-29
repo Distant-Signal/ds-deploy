@@ -8070,10 +8070,16 @@ metrics:
       for: 0m
       severity: warning
     # Cold-archive expiry (archive.expiry). Renders only when archive.enabled
-    # and archive.expiry.enabled are also true. Expiry runs once a day, so
-    # keep `window` at least 1d.
-    # DistantSignalArchiveExpiryErrors: any expiry error (failed LIST or
-    # DELETE, or a key refused by the pre-delete check) within `window`.
+    # and archive.expiry.enabled are also true. The windows follow
+    # archive.expiry.intervalSecs, so there is none to set here.
+    # DistantSignalArchiveExpiryErrors: runs have failed, with no clean run
+    # since, for `failingFor`. A failed run is retried after 5 to 60 minutes,
+    # so a fault that lasts up to about two hours stays quiet.
+    # DistantSignalArchiveExpiryStalled: no clean run for intervalSecs + 6h
+    # (at least 30h) and no failure either, for `stalledFor`: a run is stuck.
+    # On a first enable there is no earlier run to go by, so `stalledFor` is
+    # also how long the first run may take.
+    # DistantSignalArchiveExpiryRefusedKey: the pre-delete check refused a key.
     # DistantSignalArchiveExpiryUnmatchedKeys: keys under an archive table
     # prefix that do not match the archive layout (never deleted).
     # DistantSignalArchiveExpiryCapReached: a run hit
@@ -8083,8 +8089,9 @@ metrics:
     # `overdueFor` -- expiry is not running, failing, or still in dry-run.
     archiveExpiry:
       enabled: true
-      window: 1d
       for: 0m
+      failingFor: 3h
+      stalledFor: 6h
       overdueGraceDays: 7
       overdueFor: 1h
       severity: warning
