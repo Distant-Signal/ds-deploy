@@ -577,6 +577,7 @@ jobs:
           for bad in maybe null; do
             refused api.tripPlanDepartures.enabled --set "api.tripPlanDepartures.enabled=${bad}"
           done
+          refused api.tripPlanDepartures.enabled --set api.tripPlanDepartures=null
           for bad in 0 7 100 -1 2.5 abc null; do
             refused api.tripPlanDepartures.slots "${on[@]}" --set "api.tripPlanDepartures.slots=${bad}"
           done

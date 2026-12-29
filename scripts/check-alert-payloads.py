@@ -200,6 +200,9 @@ VARIANTS: dict[str, list[str]] = {
     # The bucket as the only feed source: the bucket alerts' text says there
     # is no other source, and NoNewObject is critical.
     "schedule-bucket-only": ["scheduleFeed.sftp.enabled=false"],
+    # The archive-expiry windows follow the interval.
+    "archive-expiry-weekly": ["archive.expiry.intervalSecs=604800"],
+    "archive-expiry-10m": ["archive.expiry.intervalSecs=600"],
 }
 
 # The distant-signal.health group's alerts, by their switch under

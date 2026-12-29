@@ -1,0 +1,616 @@
+# promtool unit tests for the archive-expiry alerts, with
+# archive.expiry.intervalSecs at a week.
+# last_success is a Unix time and promtool starts at 0, so 86400 is 24h.
+rule_files: [rules.yaml]
+evaluation_interval: 30m
+tests:
+  # Clean at 0 and 20 minutes past day 7.
+  - name: healthy weekly runs
+    interval: 10m
+    input_series:
+      - series: 'distant_signal_aggregator_archive_expiry_last_success_timestamp_seconds{namespace="distant-signal", pod="a"}'
+        values: '0x1009 606000x300'
+      - series: 'distant_signal_aggregator_archive_expiry_consecutive_failed_runs{namespace="distant-signal", pod="a"}'
+        values: '0x1308'
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 30h
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 30h
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 30h
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 30h
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 36h10m
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 36h10m
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 36h10m
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 36h10m
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 36h10m
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 100h
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 100h
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 100h
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 100h
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 100h
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 167h
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 167h
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 167h
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 167h
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 167h
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 175h
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 175h
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 175h
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 175h
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 175h
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 200h
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 200h
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 200h
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 200h
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 200h
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+
+  # Overdue at day 7 plus 6h; the alert waits 6h more.
+  - name: hung weekly run
+    interval: 10m
+    input_series:
+      - series: 'distant_signal_aggregator_archive_expiry_last_success_timestamp_seconds{namespace="distant-signal", pod="a"}'
+        values: '0x1200'
+      - series: 'distant_signal_aggregator_archive_expiry_consecutive_failed_runs{namespace="distant-signal", pod="a"}'
+        values: '0x1200'
+    alert_rule_test:
+      - eval_time: 168h
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 168h
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 168h
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 168h
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 168h
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 174h10m
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 174h10m
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 174h10m
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 174h10m
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 174h10m
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 179h50m
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 179h50m
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 179h50m
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 179h50m
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 179h50m
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 181h
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 181h
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: "cold archive expiry runs are not finishing"
+              description: "A run is overdue and none reported a failure, so one is stuck or very slow. Expired objects stay."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpirystalled
+      - eval_time: 181h
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 181h
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 181h
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 195h
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 195h
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: "cold archive expiry runs are not finishing"
+              description: "A run is overdue and none reported a failure, so one is stuck or very slow. Expired objects stay."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpirystalled
+      - eval_time: 195h
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 195h
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 195h
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+
+  - name: weekly run fails for good
+    interval: 10m
+    input_series:
+      - series: 'distant_signal_aggregator_archive_expiry_last_success_timestamp_seconds{namespace="distant-signal", pod="a"}'
+        values: '0x1200'
+      - series: 'distant_signal_aggregator_archive_expiry_consecutive_failed_runs{namespace="distant-signal", pod="a"}'
+        values: '0x1007 1x150'
+    alert_rule_test:
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 170h50m
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 170h50m
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 170h50m
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 170h50m
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 170h50m
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 171h10m
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: "no clean cold archive expiry run since one failed"
+              description: "A LIST or DELETE fails, a key is refused, or a retry ran out of delete allowance (that clears at the next full run). Expired objects may stay."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpiryerrors
+      - eval_time: 171h10m
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 171h10m
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 171h10m
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 171h10m
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 190h
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: "no clean cold archive expiry run since one failed"
+              description: "A LIST or DELETE fails, a key is refused, or a retry ran out of delete allowance (that clears at the next full run). Expired objects may stay."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpiryerrors
+      - eval_time: 190h
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 190h
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 190h
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 190h
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+
+  - name: weekly run repaired by a retry
+    interval: 10m
+    input_series:
+      - series: 'distant_signal_aggregator_archive_expiry_last_success_timestamp_seconds{namespace="distant-signal", pod="a"}'
+        values: '0x1008 605400x150'
+      - series: 'distant_signal_aggregator_archive_expiry_consecutive_failed_runs{namespace="distant-signal", pod="a"}'
+        values: '0x1007 1 0x150'
+    alert_rule_test:
+      - eval_time: 168h
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 168h
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 168h
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 168h
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 168h
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 171h10m
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 171h10m
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 171h10m
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 171h10m
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 171h10m
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 172h10m
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 172h10m
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 172h10m
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 172h10m
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 172h10m
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 180h
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 180h
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 180h
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 180h
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 180h
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 190h
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 190h
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 190h
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 190h
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 190h
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+
+  - name: unmatched keys and the cap on every weekly run
+    interval: 10m
+    input_series:
+      - series: 'distant_signal_aggregator_archive_expiry_skipped_unmatched_total{namespace="distant-signal", pod="a", table="trains"}'
+        values: '0 3x1009 6x1009 9x10'
+      - series: 'distant_signal_aggregator_archive_expiry_cap_reached_total{namespace="distant-signal", pod="a"}'
+        values: '0 1x1009 2x1009 3x10'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, table: trains}
+            exp_annotations:
+              summary: "unexpected keys under the cold archive's trains prefix"
+              description: "Keys outside the archive layout are never deleted. Something else writes there; the aggregator logs the first keys."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpiryunmatchedkeys
+      - eval_time: 30m
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: "cold archive expiry reached its delete cap"
+              description: "More expired objects than archive.expiry.maxDeletesPerRun, or than a retry had left of it. Expected once after a long outage or a retention cut."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpirycapreached
+      - eval_time: 30h
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 30h
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 30h
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 30h
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, table: trains}
+            exp_annotations:
+              summary: "unexpected keys under the cold archive's trains prefix"
+              description: "Keys outside the archive layout are never deleted. Something else writes there; the aggregator logs the first keys."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpiryunmatchedkeys
+      - eval_time: 30h
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: "cold archive expiry reached its delete cap"
+              description: "More expired objects than archive.expiry.maxDeletesPerRun, or than a retry had left of it. Expected once after a long outage or a retention cut."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpirycapreached
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, table: trains}
+            exp_annotations:
+              summary: "unexpected keys under the cold archive's trains prefix"
+              description: "Keys outside the archive layout are never deleted. Something else writes there; the aggregator logs the first keys."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpiryunmatchedkeys
+      - eval_time: 168h10m
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: "cold archive expiry reached its delete cap"
+              description: "More expired objects than archive.expiry.maxDeletesPerRun, or than a retry had left of it. Expected once after a long outage or a retention cut."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpirycapreached
+      - eval_time: 200h
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 200h
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 200h
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 200h
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, table: trains}
+            exp_annotations:
+              summary: "unexpected keys under the cold archive's trains prefix"
+              description: "Keys outside the archive layout are never deleted. Something else writes there; the aggregator logs the first keys."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpiryunmatchedkeys
+      - eval_time: 200h
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: "cold archive expiry reached its delete cap"
+              description: "More expired objects than archive.expiry.maxDeletesPerRun, or than a retry had left of it. Expected once after a long outage or a retention cut."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpirycapreached
+      - eval_time: 336h30m
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 336h30m
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 336h30m
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 336h30m
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, table: trains}
+            exp_annotations:
+              summary: "unexpected keys under the cold archive's trains prefix"
+              description: "Keys outside the archive layout are never deleted. Something else writes there; the aggregator logs the first keys."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpiryunmatchedkeys
+      - eval_time: 336h30m
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: "cold archive expiry reached its delete cap"
+              description: "More expired objects than archive.expiry.maxDeletesPerRun, or than a retry had left of it. Expected once after a long outage or a retention cut."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpirycapreached
+
+  - name: counted once before the first weekly scrape
+    interval: 10m
+    input_series:
+      - series: 'distant_signal_aggregator_archive_expiry_skipped_unmatched_total{namespace="distant-signal", pod="a", table="trains"}'
+        values: '3x1200'
+      - series: 'distant_signal_aggregator_archive_expiry_cap_reached_total{namespace="distant-signal", pod="a"}'
+        values: '1x1200'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, table: trains}
+            exp_annotations:
+              summary: "unexpected keys under the cold archive's trains prefix"
+              description: "Keys outside the archive layout are never deleted. Something else writes there; the aggregator logs the first keys."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpiryunmatchedkeys
+      - eval_time: 10m
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: "cold archive expiry reached its delete cap"
+              description: "More expired objects than archive.expiry.maxDeletesPerRun, or than a retry had left of it. Expected once after a long outage or a retention cut."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpirycapreached
+      - eval_time: 169h50m
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 169h50m
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 169h50m
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 169h50m
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, table: trains}
+            exp_annotations:
+              summary: "unexpected keys under the cold archive's trains prefix"
+              description: "Keys outside the archive layout are never deleted. Something else writes there; the aggregator logs the first keys."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpiryunmatchedkeys
+      - eval_time: 169h50m
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal}
+            exp_annotations:
+              summary: "cold archive expiry reached its delete cap"
+              description: "More expired objects than archive.expiry.maxDeletesPerRun, or than a retry had left of it. Expected once after a long outage or a retention cut."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalarchiveexpirycapreached
+      - eval_time: 170h10m
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 170h10m
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 170h10m
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 170h10m
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 170h10m
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []
+      - eval_time: 190h
+        alertname: DistantSignalArchiveExpiryErrors
+        exp_alerts: []
+      - eval_time: 190h
+        alertname: DistantSignalArchiveExpiryStalled
+        exp_alerts: []
+      - eval_time: 190h
+        alertname: DistantSignalArchiveExpiryRefusedKey
+        exp_alerts: []
+      - eval_time: 190h
+        alertname: DistantSignalArchiveExpiryUnmatchedKeys
+        exp_alerts: []
+      - eval_time: 190h
+        alertname: DistantSignalArchiveExpiryCapReached
+        exp_alerts: []

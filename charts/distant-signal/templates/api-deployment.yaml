@@ -554,7 +554,7 @@ with api.extraEnv, which replaces an entry of the same name.
             {{- end }}
             - name: TRIP_PLAN_SLOTS
               value: {{ $slots | quote }}
-            {{- with .Values.api.tripPlanDepartures }}
+            {{- with .Values.api.tripPlanDepartures | default (dict "enabled" nil) }}
             {{- $departures := toString .enabled }}
             {{- if not (has $departures (list "true" "false")) }}
             {{- fail (printf "api.tripPlanDepartures.enabled is %q: it must be true or false." $departures) }}

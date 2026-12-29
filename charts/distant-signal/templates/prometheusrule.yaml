@@ -2588,17 +2588,81 @@ spec:
     {{- end }}
     {{- if $archiveExpiryOn }}
     {{- $retentionDays := int .Values.archive.expiry.retentionDays }}
+    {{- /*
+    Runs are intervalSecs plus one run's length apart, so "since the last
+    run" is the interval plus two hours, and a run is overdue after the
+    interval plus six (30h at least).
+    */}}
+    {{- $interval := int .Values.archive.expiry.intervalSecs }}
+    {{- $window := printf "%ds" (add $interval 7200) }}
+    {{- $stalledSecs := max 108000 (add $interval 21600) }}
     {{- with $rule.archiveExpiry }}
     - name: distant-signal.archive-expiry
       rules:
         {{- /*
         Renders only with archive.enabled and archive.expiry.enabled. The
-        counters are registered at 0 when the aggregator starts, and a run
-        happens once a day, so `window` should stay at least a day.
+        recording rules look back across pods, so an aggregator restart
+        hides neither a failure nor the last clean run. Rules in a group run
+        in order, so they come before the alerts that read them.
+
+        Errors: a failed run is retried within an hour whatever the
+        interval, so its 3h and 4h are fixed. 3h must be the shorter: after a
+        clean run the old failures have to leave the window before that run
+        is too old to excuse them.
+
+        `:new` is a counter already above 0 at a pod's first scrape, which
+        increase() misses: the series was not there a window ago. The 1h
+        there keeps a gap in the scrapes from looking like a new pod.
         */}}
+        - record: distant_signal:archive_expiry_failed_runs:max
+          expr: |
+            max by (namespace) (max_over_time(distant_signal_aggregator_archive_expiry_consecutive_failed_runs{namespace="{{ $ns }}"}[3h]))
+        - record: distant_signal:archive_expiry_last_success:max
+          expr: |
+            max by (namespace) (max_over_time(distant_signal_aggregator_archive_expiry_last_success_timestamp_seconds{namespace="{{ $ns }}"}[{{ $stalledSecs }}s]))
+        - record: distant_signal:archive_expiry_unmatched:increase
+          expr: |
+            sum by (namespace, table) (increase(distant_signal_aggregator_archive_expiry_skipped_unmatched_total{namespace="{{ $ns }}"}[{{ $window }}]))
+        - record: distant_signal:archive_expiry_unmatched:new
+          expr: |
+            max by (namespace, table) (max_over_time(distant_signal_aggregator_archive_expiry_skipped_unmatched_total{namespace="{{ $ns }}"}[{{ $window }}]) unless max_over_time(distant_signal_aggregator_archive_expiry_skipped_unmatched_total{namespace="{{ $ns }}"}[1h] offset {{ $window }}))
+        - record: distant_signal:archive_expiry_cap_reached:increase
+          expr: |
+            sum by (namespace) (increase(distant_signal_aggregator_archive_expiry_cap_reached_total{namespace="{{ $ns }}"}[{{ $window }}]))
+        - record: distant_signal:archive_expiry_cap_reached:new
+          expr: |
+            max by (namespace) (max_over_time(distant_signal_aggregator_archive_expiry_cap_reached_total{namespace="{{ $ns }}"}[{{ $window }}]) unless max_over_time(distant_signal_aggregator_archive_expiry_cap_reached_total{namespace="{{ $ns }}"}[1h] offset {{ $window }}))
         - alert: DistantSignalArchiveExpiryErrors
           expr: |
-            sum by (namespace) (increase(distant_signal_aggregator_archive_expiry_errors_total{namespace="{{ $ns }}"}[{{ .window }}])) > 0
+            distant_signal:archive_expiry_failed_runs:max{namespace="{{ $ns }}"} > 0
+            unless on (namespace) distant_signal:archive_expiry_last_success:max{namespace="{{ $ns }}"} > time() - 14400
+          for: {{ .failingFor }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "no clean cold archive expiry run since one failed"
+            description: "A LIST or DELETE fails, a key is refused, or a retry ran out of delete allowance (that clears at the next full run). Expired objects may stay."
+            runbook_url: {{ printf "%s#distantsignalarchiveexpiryerrors" $runbook | quote }}
+        - alert: DistantSignalArchiveExpiryStalled
+          expr: |
+            distant_signal:archive_expiry_failed_runs:max{namespace="{{ $ns }}"} == 0
+            unless on (namespace) distant_signal:archive_expiry_last_success:max{namespace="{{ $ns }}"} > time() - {{ $stalledSecs }}
+          for: {{ .stalledFor }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "cold archive expiry runs are not finishing"
+            description: "A run is overdue and none reported a failure, so one is stuck or very slow. Expired objects stay."
+            runbook_url: {{ printf "%s#distantsignalarchiveexpirystalled" $runbook | quote }}
+        - alert: DistantSignalArchiveExpiryRefusedKey
+          expr: |
+            max by (namespace) (max_over_time(distant_signal_aggregator_archive_expiry_errors_total{namespace="{{ $ns }}", stage="refused"}[{{ $window }}])) > 0
           for: {{ .for }}
           labels:
             severity: {{ .severity }}
@@ -2606,12 +2670,12 @@ spec:
             {{- toYaml . | nindent 12 }}
             {{- end }}
           annotations:
-            summary: "cold archive expiry failing ({{ "{{ $value | humanize }}" }} errors in {{ .window }})"
-            description: "A failed LIST or DELETE, or a key refused before delete. Expired objects stay until a run succeeds."
-            runbook_url: {{ printf "%s#distantsignalarchiveexpiryerrors" $runbook | quote }}
+            summary: "cold archive expiry refused to delete a key"
+            description: "The pre-delete check caught a key that should never get that far: a bug. Clears a run interval after that pod is replaced."
+            runbook_url: {{ printf "%s#distantsignalarchiveexpiryrefusedkey" $runbook | quote }}
         - alert: DistantSignalArchiveExpiryUnmatchedKeys
           expr: |
-            sum by (namespace, table) (increase(distant_signal_aggregator_archive_expiry_skipped_unmatched_total{namespace="{{ $ns }}"}[{{ .window }}])) > 0
+            distant_signal:archive_expiry_unmatched:increase{namespace="{{ $ns }}"} > 0 or distant_signal:archive_expiry_unmatched:new{namespace="{{ $ns }}"} > 0
           for: {{ .for }}
           labels:
             severity: {{ .severity }}
@@ -2624,7 +2688,7 @@ spec:
             runbook_url: {{ printf "%s#distantsignalarchiveexpiryunmatchedkeys" $runbook | quote }}
         - alert: DistantSignalArchiveExpiryCapReached
           expr: |
-            sum by (namespace) (increase(distant_signal_aggregator_archive_expiry_cap_reached_total{namespace="{{ $ns }}"}[{{ .window }}])) > 0
+            distant_signal:archive_expiry_cap_reached:increase{namespace="{{ $ns }}"} > 0 or distant_signal:archive_expiry_cap_reached:new{namespace="{{ $ns }}"} > 0
           for: {{ .for }}
           labels:
             severity: {{ .severity }}
@@ -2632,8 +2696,8 @@ spec:
             {{- toYaml . | nindent 12 }}
             {{- end }}
           annotations:
-            summary: "cold archive expiry hit its per-run delete cap"
-            description: "More expired objects than archive.expiry.maxDeletesPerRun. Expected once after a long outage or a retention cut."
+            summary: "cold archive expiry reached its delete cap"
+            description: "More expired objects than archive.expiry.maxDeletesPerRun, or than a retry had left of it. Expected once after a long outage or a retention cut."
             runbook_url: {{ printf "%s#distantsignalarchiveexpirycapreached" $runbook | quote }}
         {{- /*
         The oldest archived service_date is older than the retention plus a
