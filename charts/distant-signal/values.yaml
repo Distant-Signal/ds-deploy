@@ -6295,6 +6295,18 @@ scheduleFeed:
     # and ~30 s of publish cycle at production sizes; dates further out
     # carry fewer of the CIF's late (STP) changes.
     forwardPublishDays: 28
+    # -- Publish only the dates of the train search and calling point tables
+    # whose rows changed since the last complete publish
+    # (`SCHEDULE_SKIP_UNCHANGED_DATES`; rendered only when true). A date is
+    # skipped only when Postgres confirms its rows are the ones just built,
+    # so turning this on or off, or rolling the image back, needs no other
+    # step. Needs a schedule-reference image with ds-api#234; an older one
+    # ignores it (docs/scheduled-jobs.md, "Skipping unchanged dates").
+    skipUnchangedDates: false
+    # -- Publish every date whatever `skipUnchangedDates` says
+    # (`SCHEDULE_FORCE_FULL_PUBLISH`; rendered only when true). It changes
+    # what a publish writes, not when one runs.
+    forceFullPublish: false
     # The products go to Postgres directly through `ds_store` (ingest
     # architecture plan 2a): the container gets `DATABASE_URL` (as
     # `distant_signal_schedule_reference` only:

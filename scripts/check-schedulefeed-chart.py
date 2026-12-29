@@ -992,6 +992,30 @@ def check_reference_sink(c: Checker) -> None:
         )
 
 
+def check_reference_switches(c: Checker) -> None:
+    """Render the publish switches only when true, quoted or not, in each mode."""
+    switches = {
+        "skipUnchangedDates": "SCHEDULE_SKIP_UNCHANGED_DATES",
+        "forceFullPublish": "SCHEDULE_FORCE_FULL_PUBLISH",
+    }
+    for mode in ("deployment", "cronjob"):
+        base = (*ON, "--set", f"scheduleFeed.reference.mode={mode}")
+        off = c.render(*base)[1]
+        for value, name in switches.items():
+            key = f"scheduleFeed.reference.{value}"
+            c.check(ok=name not in off, message=f"{mode}: {name} rendered by default")
+            for flag in ("--set", "--set-string"):
+                for setting in ("true", "false"):
+                    code, out = c.render(*base, flag, f"{key}={setting}")
+                    on = re.search(rf'name: {name}\n\s+value: "true"', out)
+                    c.check(
+                        ok=code == 0
+                        and (on is not None) == (setting == "true")
+                        and (name in out) == (setting == "true"),
+                        message=f"{mode}: {flag} {key}={setting} misrendered {name}",
+                    )
+
+
 def check_audit_and_override(c: Checker) -> None:
     """Audit-log shipping adds its vars; extraEnv overrides a BUCKET_* var."""
     ingest = env(container(c.docs(*ON, *BUCKET, *AUDIT), "ingest"))
@@ -1556,6 +1580,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     check_workload_identity(c)
     check_alerts(c)
     check_reference_sink(c)
+    check_reference_switches(c)
     for label, values in (
         ("both", (*ON, *BUCKET)),
         ("bucket only", (*ON, *BUCKET, *SFTP_OFF, *AUDIT, *PUBSUB)),

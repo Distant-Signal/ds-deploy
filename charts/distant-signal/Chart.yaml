@@ -30,7 +30,9 @@ type: application
 # 0.6.2: client-address trust guards (the render refuses a trusted header
 #   reachable by a caller the chart did not choose) and their acknowledgement
 #   values; no rendered object changes for values that pass them.
-version: 0.6.2
+# 0.6.3: scheduleFeed.reference.skipUnchangedDates and forceFullPublish,
+#   both off; no rendered object changes while they are.
+version: 0.6.3
 
 # CI sets appVersion to `sha-<short sha>` of the ds-deploy commit it packages
 # (`helm package --app-version`). No first-party image falls back to it:

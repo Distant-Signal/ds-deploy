@@ -433,6 +433,53 @@ The follow-up, in order:
 **Connections.** The run lock's session is one connection beside the pool
 (3), so the role's computed limit is now pool + 2 (5), in either mode.
 
+**Skipping unchanged dates.** Each delivery republishes every date of the
+window. With `scheduleFeed.reference.skipUnchangedDates: true` (off by
+default, in either mode) a date of `schedule_destination_departures` or
+`schedule_calling_points_full` is left alone when its rows have the digest
+its last complete publish stored (`schedule_publish_digests`) and Postgres's
+own hash of the table's rows agrees. Everything else, the completion marker
+included, is written as before, so the freshness alerts and the readers see
+an ordinary publish.
+
+- `store_schedule_publish_dates_total{product,outcome}` counts the dates
+  `skipped`, `changed` and `unchanged` (published, with no row changed), and
+  each publish logs one line for each of the two tables with `skipped`,
+  `changed`, `unchanged` and `mismatched`. A CronJob run has no `/metrics`,
+  so there only the log says it.
+- `schedule_reference_digest_table_mismatches_total{product}` counts dates
+  whose table no longer held what the digest was taken from. They were
+  published in full, and each logs a warning that "the table no longer
+  holds what was published". A few after a rollback or a spell with the
+  switch off are expected. Nothing alerts on it yet.
+- To make a publish write everything, set
+  `scheduleFeed.reference.forceFullPublish: true` until one has run. It does
+  not start a publish: a delivery already published is still not republished.
+- Turning it off, rolling the image back and running two versions during a
+  deploy are all safe, with nothing to clear: a digest left behind is only
+  believed when the table agrees.
+
+To turn it on, with a schedule-reference image that reads it pinned:
+
+1. Set `scheduleFeed.reference.skipUnchangedDates: true` and wait for the
+   next new delivery to be published. It writes every date (`skipped=0` in
+   both log lines) and stores the digests. `schedule_publish_digests` then
+   holds one row for each date of the window for each of the two tables:
+
+   ```sql
+   SELECT product, count(*), min(service_date), max(service_date)
+   FROM schedule_publish_digests GROUP BY product;
+   ```
+
+   Both products should show `forwardPublishDays` + 1 dates, from today.
+2. After the delivery after that, `skipped` should be above 0 for both
+   tables. 0 is right only if that delivery changed every date.
+3. In both runs' logs, look for the "no longer holds what was published"
+   warning and for `mismatched` above 0. There should be none. If one
+   appears with no rollback, second publisher or hand edit to explain it,
+   turn the switch off and find out what wrote the table: the dates it
+   names were republished in full, so the tables are right meanwhile.
+
 **Switching.** Set `scheduleFeed.reference.mode: cronjob`; the release
 recreates the schedulefeed pod without `reference` (schedule-ingest
 restarts with it; SFTP is in its own pod) and creates the CronJob, which
