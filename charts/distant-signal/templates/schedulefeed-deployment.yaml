@@ -220,6 +220,14 @@ spec:
             # Days beyond today the per-date products are published for.
             - name: SCHEDULE_FORWARD_PUBLISH_DAYS
               value: {{ .Values.scheduleFeed.reference.forwardPublishDays | int | quote }}
+            {{- if eq (toString .Values.scheduleFeed.reference.skipUnchangedDates) "true" }}
+            - name: SCHEDULE_SKIP_UNCHANGED_DATES
+              value: "true"
+            {{- end }}
+            {{- if eq (toString .Values.scheduleFeed.reference.forceFullPublish) "true" }}
+            - name: SCHEDULE_FORCE_FULL_PUBLISH
+              value: "true"
+            {{- end }}
             {{- if include "distant-signal.scheduleReferenceDbSink" . }}
             # Its connection, as distant_signal_schedule_reference
             # (postgresql.roles.perService.schedule_reference). Only

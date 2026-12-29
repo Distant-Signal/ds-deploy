@@ -515,7 +515,15 @@ UNWIRED: Mapping[str, Mapping[str, str]] = {
         "MAX_EXTRACTED_BYTES": no_value("scheduleFeed.ingest"),
         "MAX_ZIP_ENTRIES": no_value("scheduleFeed.ingest"),
     },
-    "schedule-reference": {"LINES_DIR": LINES},
+    "schedule-reference": {
+        "LINES_DIR": LINES,
+        "SCHEDULE_FORCE_FULL_PUBLISH": ahead_of_image(
+            "scheduleFeed.reference.forceFullPublish", "ds-api#234"
+        ),
+        "SCHEDULE_SKIP_UNCHANGED_DATES": ahead_of_image(
+            "scheduleFeed.reference.skipUnchangedDates", "ds-api#234"
+        ),
+    },
     "trust-backlog-consumer": {
         "HEARTBEAT_INTERVAL_SECS": no_value("trustBacklogConsumer"),
         "LINES_DIR": LINES,
