@@ -1630,7 +1630,7 @@ api:
     # -- The build tag (`build.<run id>-<commit>`), bumped with `digest` by
     # Renovate's ds-images group (renovate.json5). Empty means "use the
     # chart's appVersion".
-    tag: "build.52369228626-9b18f7d7fb7aa9f98e26af520255125fafa6ac94"
+    tag: "build.52485052524-d14880bc530445d700cd959f669a043503f483ff"
     # -- Exact content digest (sha256:<64 hex chars>) of the pinned build.
     # When set, `distant-signal.image` (templates/_helpers.tpl) renders
     # `<repository>@<digest>`, ignoring `tag`/`appVersion` entirely --
@@ -1643,7 +1643,7 @@ api:
     # (repo split spec §5.4): ds-images for the services, ds-core for
     # ds-migrate. To hold one service back, revert its tag and digest in a
     # PR. Empty falls back to tag/appVersion.
-    digest: "sha256:424664a92a212b4917770d84a64162d62b777d6a8cf90001a0ef567b0a9b9cfc"
+    digest: "sha256:13a0cc4852c13e3797fa498b86601aa511ace30784e1f0f0d07fa051b64ff8ab"
     # -- The repository this image is built from, as its
     # `org.opencontainers.image.source` label says: the api's
     # `/public/version` lists it (AGPL-3.0 §13), and release-order.py
@@ -2105,6 +2105,26 @@ api:
   # Each can hold two dates' graphs (about 90 MB) that no other search
   # shares: raise api.resources' memory limit with this.
   tripPlanSlots: 6
+  # -- `/Trips/plan?results=departures`: the next few sensible departures in
+  # one plan, instead of one journey (TRIP_PLAN_DEPARTURES). Off by default:
+  # the api then refuses it with a 400, as an unknown value. One page of
+  # departures takes several times as long as any other search; the api
+  # starts no further search once a request has taken two seconds. The two
+  # settings below render only while it is on.
+  tripPlanDepartures:
+    enabled: false
+    # -- How many of tripPlanSlots these searches can take at once
+    # (TRIP_PLAN_DEPARTURES_SLOTS, 1 to tripPlanSlots; the render fails
+    # outside it), so the rest stay free for every other plan. One that finds
+    # none free gets a 503. The api's own default is 2; in a benchmark with
+    # tripPlanSlots at 6, 3 refused far fewer with no clear cost to the
+    # others.
+    slots: 3
+    # -- Minutes of the day one page covers
+    # (TRIP_PLAN_DEPARTURES_PAGE_MINUTES, 1 to 2880; the render fails outside
+    # it). A longer page finds more departures where trains are few, and
+    # takes longer.
+    pageMinutes: 240
   # -- Most `?waypoints=` one /Trips/plan request may name (1-20; values
   # outside are clamped). Waypoints are searched as one journey whose cost
   # grows with their number; 20 measured under ~0.35 s (fastest) and ~2 s
@@ -3160,10 +3180,10 @@ aggregator:
   progressStallSecs: 1800
   image:
     repository: ghcr.io/distant-signal/images/aggregator
-    tag: "build.51992588882-fa2c94ae803523d19fc405bc7d2f24f4848d8023"
+    tag: "build.52435862468-dc5049e27c461e4f2d3162c05e14f359f0d2c4c3"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:e23ab54ed6a518fe5144eb1edaf594dd24e06f226466aaf2d78fb7bbfa31ada9"
+    digest: "sha256:cf92ffa032ce10e4dd303927768e407583e5b04927aa27aa5797ea1f6083c106"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-workers
     pullPolicy: IfNotPresent
@@ -3414,11 +3434,13 @@ archive:
     # old (730 decided 2026-09-30). The binary and the chart refuse anything
     # under 90: that floor is fixed in code and has no setting.
     retentionDays: 730
-    # -- Seconds between runs. The first run starts when the aggregator
-    # starts.
+    # -- Seconds from the end of a clean run to the next. The first run
+    # starts when the aggregator starts. A run with a failure is tried again
+    # sooner: after 5 minutes, then 10, 20, 40 and at most 60.
     intervalSecs: 86400
     # -- Circuit breaker: the most objects one run deletes (or would
-    # delete), oldest service date first. Hitting it bumps
+    # delete), oldest service date first. A failed run and its retries share
+    # it. Hitting it bumps
     # distant_signal_aggregator_archive_expiry_cap_reached_total.
     maxDeletesPerRun: 20000
     # -- Key prefixes the archive prefix must never equal, contain or sit
@@ -6496,10 +6518,10 @@ railMcp:
 frontend:
   image:
     repository: ghcr.io/distant-signal/images/frontend
-    tag: "build.52367339623-4f0afe5fa8febe934ed88da3fc01328ea4f07910"
+    tag: "build.52505855022-3e0c6b02df53d5c7152a5676c97c2d1f1d5a46d9"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:35edad08aefc21defbcdfeb722ff8a6b8a4970fbc67b4e491ed40aaad349cd46"
+    digest: "sha256:a81250bf6c4cc4dc0234c983b2979350372e85920f18d942d3eec396d25693c0"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/distant-signal
     pullPolicy: IfNotPresent
