@@ -133,6 +133,7 @@ EVERY = (
     str(PREREQS),
     *REQUIRED,
     *sets(
+        "api.tripPlanDepartures.enabled=true",
         "metrics.prometheusRule.enabled=true",
         "api.backgroundLoops=false",
         "api.migrateOnStartup=false",
@@ -392,6 +393,7 @@ UNWIRED: Mapping[str, Mapping[str, str]] = {
         "STATION_BOARD_LIVE_QUIET_WINDOW": optional("api.stationBoard.liveQuietWindow"),
         "STATION_BOARD_LIVE_STALE_SECS": optional("api.stationBoard.liveStaleSecs"),
         "TRIP_PLAN_DEFAULT_MAX_CHANGES": optional("api.tripPlanDefaultMaxChanges"),
+        "TRIP_PLAN_DEPARTURES_BUDGET_MS": no_value("api"),
         "TRIP_PLAN_STATION_GROUPS_SHADOW_CONCURRENCY": optional(
             "api.tripPlanStationGroupsShadowConcurrency"
         ),

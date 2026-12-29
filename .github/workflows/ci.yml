@@ -519,6 +519,8 @@ jobs:
 
       # Journey searches at once (api.tripPlanSlots): the api would warn and
       # use its own default for a value outside 1 to 64, so the render fails.
+      # The same goes for the departures searches' share of them and their page
+      # (api.tripPlanDepartures).
       - name: helm template (planner slots)
         run: |
           set -euo pipefail
@@ -537,21 +539,50 @@ jobs:
           )
           render() { helm template distant-signal charts/distant-signal "${base[@]}" "$@"; }
           fail() { echo "$1" >&2; exit 1; }
+          # want <render> <env name> <value>: the env renders with the value
           want() {
             local got
-            got=$(grep -A1 -E "name: TRIP_PLAN_SLOTS\$" <<<"$1" | sed -n 2p | tr -d ' ')
-            [[ "${got}" == "value:\"$2\"" ]] || fail "TRIP_PLAN_SLOTS must render $2, got ${got}"
+            got=$(grep -A1 -E "name: $2\$" <<<"$1" | sed -n 2p | tr -d ' ')
+            [[ "${got}" == "value:\"$3\"" ]] || fail "$2 must render $3, got ${got}"
+          }
+          # refused <key> <set>...: the render fails, naming the key
+          refused() {
+            local key="$1" err
+            shift
+            # shellcheck disable=SC2310 # render is expected to fail here; that failure is the assertion
+            if err=$(render "$@" 2>&1 >/dev/null); then fail "$* rendered"; fi
+            grep -qF "${key} is" <<<"${err}" || fail "the failure must name ${key}: ${err}"
           }
           out=$(render)
-          want "${out}" 6
+          want "${out}" TRIP_PLAN_SLOTS 6
           for good in 1 4 64; do
             out=$(render --set "api.tripPlanSlots=${good}")
-            want "${out}" "${good}"
+            want "${out}" TRIP_PLAN_SLOTS "${good}"
           done
           for bad in 0 65 100 -1 2.5 abc null; do
-            # shellcheck disable=SC2310 # render is expected to fail here; that failure is the assertion
-            if err=$(render --set "api.tripPlanSlots=${bad}" 2>&1 >/dev/null); then fail "api.tripPlanSlots=${bad} rendered"; fi
-            grep -qF "api.tripPlanSlots is" <<<"${err}" || fail "the failure must name api.tripPlanSlots: ${err}"
+            refused api.tripPlanSlots --set "api.tripPlanSlots=${bad}"
+          done
+          # Departures searches: off by default, with neither other setting.
+          out=$(render)
+          want "${out}" TRIP_PLAN_DEPARTURES false
+          if grep -q 'name: TRIP_PLAN_DEPARTURES_' <<<"${out}"; then fail "no other departures setting may render by default"; fi
+          on=(--set api.tripPlanDepartures.enabled=true)
+          out=$(render "${on[@]}")
+          want "${out}" TRIP_PLAN_DEPARTURES true
+          want "${out}" TRIP_PLAN_DEPARTURES_SLOTS 3
+          want "${out}" TRIP_PLAN_DEPARTURES_PAGE_MINUTES 240
+          out=$(render "${on[@]}" --set api.tripPlanDepartures.slots=6 --set api.tripPlanDepartures.pageMinutes=2880)
+          want "${out}" TRIP_PLAN_DEPARTURES_SLOTS 6
+          want "${out}" TRIP_PLAN_DEPARTURES_PAGE_MINUTES 2880
+          for bad in maybe null; do
+            refused api.tripPlanDepartures.enabled --set "api.tripPlanDepartures.enabled=${bad}"
+          done
+          for bad in 0 7 100 -1 2.5 abc null; do
+            refused api.tripPlanDepartures.slots "${on[@]}" --set "api.tripPlanDepartures.slots=${bad}"
+          done
+          refused api.tripPlanDepartures.slots "${on[@]}" --set api.tripPlanSlots=2
+          for bad in 0 2881 10000 -1 2.5 abc null; do
+            refused api.tripPlanDepartures.pageMinutes "${on[@]}" --set "api.tripPlanDepartures.pageMinutes=${bad}"
           done
           echo "planner slots render OK"
 

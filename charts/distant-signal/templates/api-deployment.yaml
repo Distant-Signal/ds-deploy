@@ -554,6 +554,34 @@ with api.extraEnv, which replaces an entry of the same name.
             {{- end }}
             - name: TRIP_PLAN_SLOTS
               value: {{ $slots | quote }}
+            {{- with .Values.api.tripPlanDepartures }}
+            {{- $departures := toString .enabled }}
+            {{- if not (has $departures (list "true" "false")) }}
+            {{- fail (printf "api.tripPlanDepartures.enabled is %q: it must be true or false." $departures) }}
+            {{- end }}
+            - name: TRIP_PLAN_DEPARTURES
+              value: {{ $departures | quote }}
+            {{- if eq $departures "true" }}
+            {{- $departuresSlots := toString .slots }}
+            {{- if not (regexMatch "^[1-9][0-9]?$" $departuresSlots) }}
+            {{- fail (printf "api.tripPlanDepartures.slots is %q: it must be a whole number from 1 to api.tripPlanSlots (%s)." $departuresSlots $slots) }}
+            {{- end }}
+            {{- if gt (int $departuresSlots) (int $slots) }}
+            {{- fail (printf "api.tripPlanDepartures.slots is %s: it must be a whole number from 1 to api.tripPlanSlots (%s)." $departuresSlots $slots) }}
+            {{- end }}
+            - name: TRIP_PLAN_DEPARTURES_SLOTS
+              value: {{ $departuresSlots | quote }}
+            {{- $pageMinutes := toString .pageMinutes }}
+            {{- if not (regexMatch "^[1-9][0-9]{0,3}$" $pageMinutes) }}
+            {{- fail (printf "api.tripPlanDepartures.pageMinutes is %q: it must be a whole number from 1 to 2880." $pageMinutes) }}
+            {{- end }}
+            {{- if gt (int $pageMinutes) 2880 }}
+            {{- fail (printf "api.tripPlanDepartures.pageMinutes is %s: it must be a whole number from 1 to 2880." $pageMinutes) }}
+            {{- end }}
+            - name: TRIP_PLAN_DEPARTURES_PAGE_MINUTES
+              value: {{ $pageMinutes | quote }}
+            {{- end }}
+            {{- end }}
             - name: TRIP_PLAN_MAX_WAYPOINTS
               value: {{ .Values.api.tripPlanMaxWaypoints | quote }}
             - name: TRIP_PLAN_ROAD_WATER_CHANGE_MINUTES
