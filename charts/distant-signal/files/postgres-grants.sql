@@ -767,6 +767,10 @@ BEGIN
         ('journey_revision_legs', 'api', 'UPDATE', ''),
         ('journey_revision_legs', 'api', 'DELETE', ''),
         ('journey_revision_legs', 'notifier', 'SELECT', 'revision_id,position,source_leg_id,kind,trains_id,booked_departure,planned_departure'),
+        ('journey_train_records', 'api', 'SELECT', ''),
+        ('journey_train_records', 'api', 'INSERT', ''),
+        ('journey_train_records', 'api', 'UPDATE', ''),
+        ('journey_train_records', 'api', 'DELETE', ''),
         ('journey_breaks', 'api', 'SELECT', ''),
         ('journey_breaks', 'api', 'INSERT', ''),
         ('journey_breaks', 'api', 'UPDATE', ''),
@@ -1295,6 +1299,8 @@ BEGIN
         ('ingest_custom_line_stations', 'ldbws_ro', 'SELECT', ''),
         ('ingest_tracked_stop_targets', 'ldbws_ro', 'SELECT', ''),
         ('ingest_tracked_stop_arrival_targets', 'ldbws_ro', 'SELECT', ''),
+        ('journey_version_trains', 'aggregator', 'SELECT', ''),
+        ('journey_version_trains', 'writer', 'SELECT', ''),
         ('darwin_previous_workings', 'api', 'SELECT', ''),
         ('darwin_previous_workings', 'notifier', 'SELECT', '')) AS v(tbl, kind, priv, cols)
         WHERE to_regclass(format('public.%I', v.tbl)) IS NOT NULL
