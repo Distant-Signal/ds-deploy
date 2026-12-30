@@ -1799,19 +1799,39 @@ schedule-matched GB trains from 2026-11-22 on whose ordinary retention
 (`aggregator.trainsRetentionDays`) has expired but that lack
 `schedule_services`, `schedule_destination_departures`, `calling_points` or
 `current_state` data, one series per `kind`. Such a train is pinned by its
-journey leg, so its data should still be there: some of it was lost. The
-gauge only counts trains past their ordinary retention, so it cannot rise
+journey leg, so its data should still be there: some of it was lost. These
+kinds only count trains past their ordinary retention, so they cannot rise
 before about February 2027.
 
-Do not delete anything. Check:
+`kind="train"` also covers a journey's earlier versions: it counts the trains
+of every version, from 2027-01-12 on, whose `trains` row is gone, and with it
+their movements and outcome. The other kinds cover current legs only.
+
+A train cancelled in the timetable has no schedule rows, without any loss: a
+cancelled schedule is never published. The gauge leaves out a train with no
+schedule row of any kind, no movement and no Darwin service that still makes a
+call, and `current_state` counts only trains with movements, so a bus never
+does. Any other train it counts most likely lost something. If all three
+schedule kinds are up for the same train, check first whether it was cancelled
+in the timetable: a stored cancellation, or a Darwin service that was never
+marked cancelled, still counts it. The gauge can miss a train with no movement
+that Darwin doesn't have running, so if the alert fires, the loss may be wider
+than the count.
+
+Do not delete anything, and do not roll the aggregator back: an image from
+before earlier versions were pinned deletes their trains older than 14 days at
+its next retention run, for good. Check:
 
 1. The aggregator's ERROR logs for the alert's `kind`: a failing retention
    step or pin check
    ([DistantSignalRetentionStepFailing](#distantsignalretentionstepfailing)).
 2. `TRAINS_SNAPSHOT_GUARD_MAX_DAYS` (default 600, no chart value): a train
    older than it is no longer pinned.
-3. The ds-workers pin rule that exempts journey-bound trains from the
-   prune, and whether the train's leg still exists.
+3. The ds-workers pin rule that exempts the trains of every version of a
+   journey from the prune (ds-core's view `journey_version_trains`), and
+   whether the journey still exists.
+4. For `kind="train"`, whether an aggregator image from before that rule ran
+   in the meantime.
 
 ### DistantSignalIrishHistoryForcedPrune
 
