@@ -69,7 +69,7 @@ tests:
           - exp_labels: {severity: warning, namespace: distant-signal, kind: darwin}
             exp_annotations:
               summary: pinned trains missing darwin data (2)
-              description: "Bound trains lack data past retention, or a bound leg lost its train before a snapshot. Nothing is deleted; see the aggregator's ERROR logs."
+              description: "Journeys' trains lost data that should be kept, or a bound leg lost its train before a snapshot. Don't roll the aggregator back; see its ERROR logs."
               runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalpinnedtraindatalost
 
   # The bound-legs arm: only state=unsnapshotted counts, under kind
@@ -91,7 +91,7 @@ tests:
           - exp_labels: {severity: warning, namespace: distant-signal, kind: legs_no_train}
             exp_annotations:
               summary: pinned trains missing legs_no_train data (1)
-              description: "Bound trains lack data past retention, or a bound leg lost its train before a snapshot. Nothing is deleted; see the aggregator's ERROR logs."
+              description: "Journeys' trains lost data that should be kept, or a bound leg lost its train before a snapshot. Don't roll the aggregator back; see its ERROR logs."
               runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignalpinnedtraindatalost
 
   # DistantSignalIrishHistoryForcedPrune: any increase within 1d. The

@@ -2992,9 +2992,9 @@ ingestWriter:
   # Dublin's today (IOI_TRACKED_TRAIN_HISTORY_RETENTION_DAYS, 1 to 3650; a
   # value under ioiTrainHistoryRetentionDays counts as it). 30 matches
   # aggregator.trainsRetentionDays, the window a tracked GB train is kept
-  # (the same design, §4.3). A train bound to a journey leg is kept past
-  # this for as long as the leg exists, up to IOI_TRAINS_SNAPSHOT_GUARD_MAX_DAYS
-  # (default 600, no chart value). Train data, not personal data.
+  # (the same design, §4.3). A train in any version of a journey, tracked or
+  # not, is kept past both windows for as long as the journey exists, up to
+  # IOI_TRAINS_SNAPSHOT_GUARD_MAX_DAYS (default 600, no chart value). Train data, not personal data.
   ioiTrackedTrainHistoryRetentionDays: 30
   # -- Seconds an entry may stay pending as unsupported (a schema or
   # envelope version newer than the writer's; it alerts as
@@ -3293,8 +3293,8 @@ aggregator:
   # unlike schedule_network_departures it genuinely accrues and genuinely
   # needs pruning. NOT a licensing safeguard -- purely disk and keeping
   # GET /public/trains/search's 7-day backward search window intact with
-  # a 1-day safety margin. Rows of a train bound to a journey leg are kept
-  # past this (see trainsRetentionDays). See
+  # a 1-day safety margin. Rows of a train in any version of a journey are
+  # kept past this (see trainsRetentionDays). See
   # Config::schedule_destination_departures_retention_days
   # (crates/aggregator/src/config.rs) and
   # docs/superpowers/specs/2026-09-09-trains-search-multi-day-design.md.
@@ -3302,8 +3302,9 @@ aggregator:
   # -- How long trains rows (and, via CASCADE, train_movement_events/
   # train_current_state) are kept before aggregator prunes them, for a
   # train that HAS at least one train_subscriptions row referencing it --
-  # a real user tracked that journey. A train bound to a journey leg is
-  # kept past this window while the leg exists, up to the hard bound
+  # a real user tracked that journey. A train in any version of a
+  # journey, the current one or an earlier one, is kept past this window (and
+  # past untrackedTrainsRetentionDays) while the journey exists, up to the hard bound
   # TRAINS_SNAPSHOT_GUARD_MAX_DAYS (default 600; no chart value). For such a
   # train the schedule, Darwin and stop-board rows are kept too (the boards
   # capped at 300 days: LDBWS_PINNED_BOARDS_MAX_DAYS, no chart value). Matches
@@ -3317,7 +3318,8 @@ aggregator:
   # service's own schedule/TRUST-resolved data, not something a user is
   # actively watching) make up the bulk of trains at national scale and
   # have no per-user value once stale. A train WITH a subscription always
-  # keeps the longer trainsRetentionDays window regardless of this value.
+  # keeps the longer trainsRetentionDays window regardless of this value,
+  # and one in any version of a journey is kept with the journey (see there).
   # Matches crates/aggregator/src/config.rs's own
   # untracked_trains_retention_days default_value_t.
   untrackedTrainsRetentionDays: 14
@@ -8083,11 +8085,12 @@ metrics:
     # DistantSignalPinnedTrainDataLost: bound schedule-matched GB trains
     # (from 2026-11-22) past their ordinary retention that lack schedule,
     # departure, calling-point or current-state data
-    # (aggregator_pinned_trains_missing_data{kind} > 0), or a bound leg
+    # (aggregator_pinned_trains_missing_data{kind} > 0; kind `train` is a
+    # train of any version of a journey, from 2027-01-12, whose row is gone),
+    # or a bound leg
     # whose train is gone with no snapshot
-    # (aggregator_bound_legs_without_train{state="unsnapshotted"} > 0). The
-    # first gauge cannot rise before about 2027-02, so it is on by default;
-    # see docs/alerts.md.
+    # (aggregator_bound_legs_without_train{state="unsnapshotted"} > 0). See
+    # docs/alerts.md.
     pinnedTrainsMissingData:
       enabled: true
       for: 6h
