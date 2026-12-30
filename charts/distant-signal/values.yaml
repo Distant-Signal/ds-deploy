@@ -1485,7 +1485,10 @@ pollers:
     # spread evenly over the hour's cycles. Stations a cycle cannot afford
     # are skipped (distant_signal_ldbws_budget_skipped_polls_total, plus a
     # warning log) and sampled first next cycle. A tight budget will also
-    # trip DistantSignalLdbwsStationStale. 0 = no budget (HOURLY_REQUEST_BUDGET).
+    # trip DistantSignalLdbwsStationStale. The trackedStops lane's requests
+    # count against it too, those for trains people have left (kept as a
+    # journey's history) like any other, so leave room for them.
+    # 0 = no budget (HOURLY_REQUEST_BUDGET).
     hourlyRequestBudget: 0
     # -- ldbws only: sample only stations on lines at least one user has
     # pinned. With nothing pinned, nothing is sampled (SAMPLE_PINNED_LINES_ONLY).
@@ -1508,7 +1511,8 @@ pollers:
       # -- Poll tracked trains' own stops (TRACKED_STOP_POLL_ENABLED).
       enabled: false
       # -- The lane's own budget: at most this many requests a cycle,
-      # soonest departure first (TRACKED_STOP_MAX_REQUESTS_PER_CYCLE).
+      # current journeys first, then trains people have left, and in each
+      # the soonest departure first (TRACKED_STOP_MAX_REQUESTS_PER_CYCLE).
       maxRequestsPerCycle: 20
     # Pre-departure prediction phase 3 (DS-152): the tracked-stop lane's
     # arrivals sub-lane. Departure boards never list a stop where the train
@@ -1533,7 +1537,8 @@ pollers:
       # (TRACKED_STOP_ARRIVALS_ENABLED).
       enabled: false
       # -- The sub-lane's own budget: at most this many requests a cycle,
-      # soonest arrival first (TRACKED_STOP_ARRIVALS_MAX_REQUESTS_PER_CYCLE).
+      # current journeys first, then trains people have left, and in each
+      # the soonest arrival first (TRACKED_STOP_ARRIVALS_MAX_REQUESTS_PER_CYCLE).
       # It also has 3 s of the cycle, taken from the departure lane's 10 s,
       # so the 45 s station rotation and both lanes stay under the 60 s
       # interval: raise this only with that in mind.
