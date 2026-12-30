@@ -6676,6 +6676,10 @@ frontend:
     # -- Required. A monitored inbox for privacy requests, content reports
     # and accessibility requests, e.g. "legal@example.com".
     contactEmail: ""
+    # -- Optional. A monitored inbox for feedback only, e.g.
+    # "feedback@example.com". Empty sends feedback to contactEmail too. An
+    # invalid address keeps the pages 404. An older frontend ignores it.
+    feedbackEmail: ""
     # -- Required. How long the sign-in service (Authentik) keeps its event
     # logs, including login IP addresses, as the privacy notice words it,
     # e.g. "30 days". Up to 60 characters.

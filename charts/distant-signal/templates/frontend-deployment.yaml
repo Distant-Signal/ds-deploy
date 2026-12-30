@@ -177,6 +177,10 @@ with frontend.extraEnv, which replaces an entry of the same name.
             - name: LEGAL_CONTACT_EMAIL
               value: {{ . | toString | quote }}
             {{- end }}
+            {{- with .feedbackEmail }}
+            - name: LEGAL_FEEDBACK_EMAIL
+              value: {{ . | toString | quote }}
+            {{- end }}
             {{- with .ssoLogRetention }}
             - name: LEGAL_SSO_LOG_RETENTION
               value: {{ . | toString | quote }}

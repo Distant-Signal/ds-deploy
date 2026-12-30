@@ -13,6 +13,7 @@ frontend:
   legal:
     operatorName: "Example Operator"   # required, up to 100 characters
     contactEmail: "legal@example.com"  # required, a monitored inbox
+    feedbackEmail: ""                  # optional; empty sends feedback to contactEmail
     ssoLogRetention: "30 days"         # required, as the notice words it
     lastUpdated: "1 November 2026"     # required, "D Month YYYY"; set on go-live
     icoRegistration: ""                # optional; empty leaves the line out
@@ -21,7 +22,7 @@ frontend:
 ```
 
 The chart renders each non-empty value as an env var on the frontend
-Deployment (`LEGAL_OPERATOR_NAME`, `LEGAL_CONTACT_EMAIL`,
+Deployment (`LEGAL_OPERATOR_NAME`, `LEGAL_CONTACT_EMAIL`, `LEGAL_FEEDBACK_EMAIL`,
 `LEGAL_SSO_LOG_RETENTION`, `LEGAL_LAST_UPDATED`, `LEGAL_ICO_REGISTRATION`,
 `LEGAL_MINIMUM_AGE`, `LEGAL_HOSTING_PROVIDER`) next to `LEGAL_PAGES_PUBLISHED`. The frontend reads them
 per request, so a change needs a rollout of the frontend pods but no image
