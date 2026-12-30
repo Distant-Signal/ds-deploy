@@ -5274,9 +5274,9 @@ pollerTransitSchedule:
   image:
     repository: ghcr.io/distant-signal/images/poller-transit-schedule
     # -- Build tag; see api.image.tag. Empty means "use the chart's appVersion".
-    tag: "build.51992595711-a1a4f88f8db4b2c152b00cc75189f934c7ce89aa"
+    tag: "build.52661418545-fcc756395d9568ecd2de0cef057d9426959de571"
     # -- Content digest override. See api.image.digest's own comment above.
-    digest: "sha256:7b6b051fdaa6cea31860f6eb8504da201a3666b44ca4f5b322e21667e53593a2"
+    digest: "sha256:28c3d0c152e7899de98e735da70e226a8914c3bf0170f9a4a4c722f339d458cd"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-pollers
     pullPolicy: IfNotPresent
