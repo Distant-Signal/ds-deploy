@@ -59,6 +59,7 @@ so that clause fired on every rollout.
 {{- $missingNamesOn := ($rule.loginMissingNameClaims).enabled }}
 {{- $bankHolidaysOn := and ($rule.bankHolidaysStale).enabled (dig "bankHolidays" "enabled" false .Values.api) }}
 {{- $operatorNamesOn := ($rule.operatorCodeUnnamed).enabled }}
+{{- $trackedBoardsOn := ($rule.trackedBoardUnreadable).enabled }}
 {{- $archiveExpiryOn := and ($rule.archiveExpiry).enabled .Values.archive.enabled (.Values.archive.expiry).enabled }}
 {{- $postgresDownOn := ($rule.postgresDown).enabled }}
 {{- $apiDbDownOn := ($rule.apiDatabaseDown).enabled }}
@@ -2424,6 +2425,32 @@ spec:
             summary: "timetable operator {{ "{{ $labels.code }}" }} has no display name"
             description: "Timetable operator {{ "{{ $labels.code }}" }} has no display name. Add it to ds-api crates/api/reference-data/operator-names.csv."
             runbook_url: {{ printf "%s#distantsignaloperatorcodeunnamed" $runbook | quote }}
+    {{- end }}
+    {{- end }}
+    {{- if $trackedBoardsOn }}
+    {{- with $rule.trackedBoardUnreadable }}
+    - name: distant-signal.tracked-boards
+      rules:
+        {{- /*
+        The api leaves out a tracked stop's stored board it cannot decode, so
+        the page only has less on it. Counted at every read and registered at
+        0, so the first one after a restart is seen. Nobody may open that page
+        again for hours, hence `keep_firing_for`.
+        */}}
+        - alert: DistantSignalTrackedBoardUnreadable
+          expr: |
+            sum by (namespace, kind) (increase(distant_signal_api_tracked_board_unreadable_total{namespace="{{ $ns }}"}[{{ .window }}])) > 0
+          for: {{ .for }}
+          keep_firing_for: {{ .keepFiringFor }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "Stored {{ "{{ $labels.kind }}" }} boards can't be read"
+            description: "The api left out stored boards of tracked stops in the last {{ .window }}. Their platforms and times may be missing. Check its logs."
+            runbook_url: {{ printf "%s#distantsignaltrackedboardunreadable" $runbook | quote }}
     {{- end }}
     {{- end }}
     {{- if $archiveAlertOn }}

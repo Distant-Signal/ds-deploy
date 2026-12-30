@@ -1690,6 +1690,29 @@ minutes; its value is the code's future `schedule_services` rows. Add the
 code to ds-api's `crates/api/reference-data/operator-names.csv` and deploy
 the api; the series disappears at the next refresh.
 
+## tracked stop boards
+
+### DistantSignalTrackedBoardUnreadable
+
+The api could not decode a stored station board of a tracked stop and left it
+out (`distant_signal_api_tracked_board_unreadable_total{kind}`; `departure` is
+`tracked_stop_boards`, `arrival` is `tracked_stop_arrival_boards`). The page
+still loads, but the stop can lack a platform or a time. The counter goes up at
+every read, so one bad board can count many times. A board that no page reads
+doesn't count, so the alert keeps firing for 24 hours after the last one
+(`keepFiringFor`). That it cleared doesn't mean that the boards can be read.
+
+1. The api's "skipping a departure board that does not decode" or "skipping an
+   arrival board that does not decode" warnings name the train, the date, the
+   station and the error.
+2. The same error on many trains means that the format changed: compare the api
+   with the ingest-writer that writes the boards, and which of the two was
+   deployed last. Roll that one back, or deploy an api that reads both formats.
+   The rows are kept, so they are read again then.
+3. One train only: a bad row. It normally goes after 14 days, but can stay for
+   up to 300 days while a journey holds its train, and the alert can come back
+   until then.
+
 ## cold archive
 
 Details: [cold archive](https://github.com/Distant-Signal/ds-workers/blob/main/docs/cold-archive.md).

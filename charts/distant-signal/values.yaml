@@ -8020,6 +8020,18 @@ metrics:
       enabled: true
       for: 1h
       severity: warning
+    # DistantSignalTrackedBoardUnreadable: the api left out a tracked stop's
+    # stored board it could not decode, within `window`
+    # (distant_signal_api_tracked_board_unreadable_total{kind}: departure or
+    # arrival). It needs the api build that exports it (ds-api #256), and never
+    # fires without it. A board counts only when a page reads it, so the alert
+    # keeps firing for `keepFiringFor` after the last one.
+    trackedBoardUnreadable:
+      enabled: true
+      window: 1h
+      for: 0m
+      keepFiringFor: 24h
+      severity: warning
     loginMissingNameClaims:
       enabled: true
       metric: distant_signal_api_login_missing_name_claims_total
