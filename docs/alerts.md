@@ -1690,6 +1690,31 @@ minutes; its value is the code's future `schedule_services` rows. Add the
 code to ds-api's `crates/api/reference-data/operator-names.csv` and deploy
 the api; the series disappears at the next refresh.
 
+## trip planner
+
+### DistantSignalTripPlanTrimDifferent
+
+The api's check of trimmed journey searches planned a request in full and
+trimmed, and the two were not the same, or only the trimmed one failed
+(`api_trip_plan_trim_check_total{kind, outcome="different"}` rose within
+`tripPlanTrimDifferent.window`, 1d, or a pod's first scrape already had one).
+The trimmed search should always find the same, so one is a bug. It fires at
+once, and only renders with `api.tripPlanTrim.checkSample` above 0. The check
+itself changes no answer.
+
+1. If `api.tripPlanTrim.enabled` is true, set it to `false` and deploy:
+   departures pages may be missing trains. Leave `checkSample` as it is.
+2. Look in the api's log for `a trimmed trip plan differs from the full one`,
+   one line for each. It says the `kind` of request (`options`, `compare` or
+   `departures`), whether it was `arrive_by` or `live`, and whether it had
+   `waypoints`, `vias` or `rules`. It names no station, so the request has to
+   be found again by trying ones of that shape.
+3. Fix it in ds-api's `trip_planner::trim`, with a test of that network.
+4. Then start again from the check:
+   [trimmed searches](trip-plan-trim.md#turn-the-trimmed-answers-on). The
+   alert ends a day after the last difference. That alone doesn't mean it is
+   fixed.
+
 ## cold archive
 
 Details: [cold archive](https://github.com/Distant-Signal/ds-workers/blob/main/docs/cold-archive.md).

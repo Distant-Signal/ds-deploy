@@ -127,6 +127,8 @@ RENDER_FLAGS = [
     # leave-by reminders).
     "notifier.leaveReminders.enabled=true",
     "metrics.prometheusRule.notifierLeaveByUnreachable.enabled=true",
+    # The check of trimmed searches, for DistantSignalTripPlanTrimDifferent.
+    "api.tripPlanTrim.checkSample=0.1",
     # The bank holidays sync, for DistantSignalBankHolidaysStale.
     "api.bankHolidays.enabled=true",
     "pollers.ldbws.enabled=true",

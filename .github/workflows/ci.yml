@@ -585,6 +585,31 @@ jobs:
           for bad in 0 2881 10000 -1 2.5 abc null; do
             refused api.tripPlanDepartures.pageMinutes "${on[@]}" --set "api.tripPlanDepartures.pageMinutes=${bad}"
           done
+          # Trimmed searches (api.tripPlanTrim, docs/trip-plan-trim.md): off, the
+          # env has neither setting and no alert renders; the alert needs the
+          # check on.
+          rule=(--set metrics.prometheusRule.enabled=true)
+          alert='alert: DistantSignalTripPlanTrimDifferent'
+          for off in checkSample=0 checkSample=0.0 enabled=false; do
+            out=$(render "${rule[@]}" --set "api.tripPlanTrim.${off}")
+            if grep -q -e 'name: TRIP_PLAN_TRIM_' -e "${alert}" <<<"${out}"; then fail "api.tripPlanTrim.${off} must render nothing"; fi
+          done
+          out=$(render "${rule[@]}" --set api.tripPlanTrim.enabled=true)
+          want "${out}" TRIP_PLAN_TRIM_ENABLED true
+          if grep -q -e 'name: TRIP_PLAN_TRIM_CHECK_SAMPLE' -e "${alert}" <<<"${out}"; then fail "the check must stay off"; fi
+          for good in 0.02 1; do
+            out=$(render "${rule[@]}" --set "api.tripPlanTrim.checkSample=${good}")
+            want "${out}" TRIP_PLAN_TRIM_CHECK_SAMPLE "${good}"
+            grep -q "${alert}" <<<"${out}" || fail "the check's alert must render with it"
+            if grep -q 'name: TRIP_PLAN_TRIM_ENABLED' <<<"${out}"; then fail "the check must not turn trimmed answers on"; fi
+          done
+          for bad in maybe null; do
+            refused api.tripPlanTrim.enabled --set "api.tripPlanTrim.enabled=${bad}"
+          done
+          refused api.tripPlanTrim.enabled --set api.tripPlanTrim=null
+          for bad in 1.5 2 -0.1 abc null; do
+            refused api.tripPlanTrim.checkSample --set "api.tripPlanTrim.checkSample=${bad}"
+          done
           echo "planner slots render OK"
 
       # Release B (ingest phase 5, docs/ingest-phase5-runbook.md): every

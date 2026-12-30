@@ -59,6 +59,7 @@ so that clause fired on every rollout.
 {{- $missingNamesOn := ($rule.loginMissingNameClaims).enabled }}
 {{- $bankHolidaysOn := and ($rule.bankHolidaysStale).enabled (dig "bankHolidays" "enabled" false .Values.api) }}
 {{- $operatorNamesOn := ($rule.operatorCodeUnnamed).enabled }}
+{{- $tripPlanTrimOn := and ($rule.tripPlanTrimDifferent).enabled (include "distant-signal.tripPlanTrimSample" .) }}
 {{- $archiveExpiryOn := and ($rule.archiveExpiry).enabled .Values.archive.enabled (.Values.archive.expiry).enabled }}
 {{- $postgresDownOn := ($rule.postgresDown).enabled }}
 {{- $apiDbDownOn := ($rule.apiDatabaseDown).enabled }}
@@ -86,7 +87,7 @@ so that clause fired on every rollout.
 {{- $poolTimeoutsOn := ($rule.dbPoolAcquireTimeouts).enabled }}
 {{- $directWritesOn := ($rule.directWritesFailing).enabled }}
 {{- $feedMarkerOn := and ($rule.scheduleFeedMarkerStale).enabled .Values.scheduleFeed.enabled }}
-{{- $anyOn = or $anyOn $notifierDroppedOn $pushRefusedOn $subscriptionsPrunedOn $forwardQueueOn $leaveByUnreachableOn $archiveAlertOn $signupSpikeOn $missingNamesOn $bankHolidaysOn $operatorNamesOn $archiveExpiryOn $healthOn $tokenExchangeOn $enricherBatchesOn $writerDownOn $ingestStreamsOn $outboxOn $writerHealthOn $poolTimeoutsOn $directWritesOn $feedMarkerOn }}
+{{- $anyOn = or $anyOn $notifierDroppedOn $pushRefusedOn $subscriptionsPrunedOn $forwardQueueOn $leaveByUnreachableOn $archiveAlertOn $signupSpikeOn $missingNamesOn $bankHolidaysOn $operatorNamesOn $tripPlanTrimOn $archiveExpiryOn $healthOn $tokenExchangeOn $enricherBatchesOn $writerDownOn $ingestStreamsOn $outboxOn $writerHealthOn $poolTimeoutsOn $directWritesOn $feedMarkerOn }}
 {{- $archiveHealthOn := and .Values.archive.enabled (or ($rule.archiveStale).enabled ($rule.archiveBatchChurn).enabled) }}
 {{- $anyOn = or $anyOn $archiveHealthOn ($rule.retentionStepFailing).enabled ($rule.pinnedTrainsMissingData).enabled ($rule.irishHistoryForcedPrune).enabled }}
 {{- $darwinOn := and ($rule.darwinRelay).enabled .Values.darwinRelay.enabled }}
@@ -2424,6 +2425,41 @@ spec:
             summary: "timetable operator {{ "{{ $labels.code }}" }} has no display name"
             description: "Timetable operator {{ "{{ $labels.code }}" }} has no display name. Add it to ds-api crates/api/reference-data/operator-names.csv."
             runbook_url: {{ printf "%s#distantsignaloperatorcodeunnamed" $runbook | quote }}
+    {{- end }}
+    {{- end }}
+    {{- if $tripPlanTrimOn }}
+    {{- with $rule.tripPlanTrimDifferent }}
+    - name: distant-signal.trip-plan-trim
+      rules:
+        {{- /*
+        The api's check of trimmed searches (api.tripPlanTrim.checkSample)
+        plans a sampled request in full and trimmed. The counter is
+        registered at 0 for every kind and outcome when the api starts. With
+        no check it stays at 0, and an api image without it has no series:
+        silent both ways. increase() misses a difference counted before a new
+        pod's first scrape, so the second arm takes a series with no sample
+        in the hour before the window, if it is above 0. A new pod's starts
+        at 0, so a rollout alone doesn't fire it, and an hour rides out a
+        missed scrape a window ago.
+        */}}
+        {{- $m := printf `distant_signal_api_trip_plan_trim_check_total{namespace="%s", outcome="different"}` $ns }}
+        - record: distant_signal:trip_plan_trim_different:increase
+          expr: |
+            sum by (namespace, kind) (increase({{ $m }}[{{ .window }}])) > 0
+            or sum by (namespace, kind) (max_over_time({{ $m }}[{{ .window }}]) unless max_over_time({{ $m }}[1h] offset {{ .window }})) > 0
+        - alert: DistantSignalTripPlanTrimDifferent
+          expr: |
+            distant_signal:trip_plan_trim_different:increase{namespace="{{ $ns }}"}
+          for: {{ .for }}
+          labels:
+            severity: {{ .severity }}
+            {{- with $extraLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: "a trimmed trip search ({{ "{{ $labels.kind }}" }}) differs from the full one"
+            description: "Set api.tripPlanTrim.enabled to false and leave the check on. The api's log has a warning for each difference."
+            runbook_url: {{ printf "%s#distantsignaltripplantrimdifferent" $runbook | quote }}
     {{- end }}
     {{- end }}
     {{- if $archiveAlertOn }}

@@ -1,0 +1,235 @@
+# promtool unit tests for DistantSignalTripPlanTrimDifferent (see
+# recorded-alerts.yaml's header for how rules.yaml is rendered, with
+# api.tripPlanTrim.checkSample above 0). The api registers every kind and
+# outcome at 0 when it starts.
+rule_files: [rules.yaml]
+evaluation_interval: 5m
+tests:
+  # No series: an api image without the check.
+  - interval: 5m
+    input_series:
+      - series: 'up{namespace="distant-signal", pod="api"}'
+        values: '1x320'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+      - eval_time: 26h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+
+  # The check is off: every count stays at 0, through a restart too.
+  - interval: 5m
+    input_series:
+      - series: 'distant_signal_api_trip_plan_trim_check_total{namespace="distant-signal", pod="a", kind="departures", outcome="different"}'
+        values: '0x140 _x180'
+      - series: 'distant_signal_api_trip_plan_trim_check_total{namespace="distant-signal", pod="a", kind="departures", outcome="same"}'
+        values: '0x140 _x180'
+      - series: 'distant_signal_api_trip_plan_trim_check_total{namespace="distant-signal", pod="b", kind="departures", outcome="different"}'
+        values: '_x140 0x180'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+      - eval_time: 12h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+      - eval_time: 26h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+
+  # The check is on and finds only the same, errors and timeouts.
+  - interval: 5m
+    input_series:
+      - series: 'distant_signal_api_trip_plan_trim_check_total{namespace="distant-signal", pod="a", kind="departures", outcome="same"}'
+        values: '0+1x320'
+      - series: 'distant_signal_api_trip_plan_trim_check_total{namespace="distant-signal", pod="a", kind="departures", outcome="error"}'
+        values: '0x20 3x300'
+      - series: 'distant_signal_api_trip_plan_trim_check_total{namespace="distant-signal", pod="a", kind="departures", outcome="timeout"}'
+        values: '0x20 2x300'
+      - series: 'distant_signal_api_trip_plan_trim_check_total{namespace="distant-signal", pod="a", kind="departures", outcome="different"}'
+        values: '0x320'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+      - eval_time: 26h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+
+  # One difference at 10m fires at once, for its kind only, and for a day.
+  - interval: 5m
+    input_series:
+      - series: 'distant_signal_api_trip_plan_trim_check_total{namespace="distant-signal", pod="a", kind="departures", outcome="different"}'
+        values: '0x1 1x318'
+      - series: 'distant_signal_api_trip_plan_trim_check_total{namespace="distant-signal", pod="a", kind="options", outcome="different"}'
+        values: '0x320'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, kind: departures}
+            exp_annotations:
+              summary: a trimmed trip search (departures) differs from the full one
+              description: "Set api.tripPlanTrim.enabled to false and leave the check on. The api's log has a warning for each difference."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltripplantrimdifferent
+      - eval_time: 23h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, kind: departures}
+            exp_annotations:
+              summary: a trimmed trip search (departures) differs from the full one
+              description: "Set api.tripPlanTrim.enabled to false and leave the check on. The api's log has a warning for each difference."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltripplantrimdifferent
+      - eval_time: 25h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+
+  # It keeps firing when the pod that counted it is replaced.
+  - interval: 5m
+    input_series:
+      - series: 'distant_signal_api_trip_plan_trim_check_total{namespace="distant-signal", pod="a", kind="compare", outcome="different"}'
+        values: '0x1 1x4 _x40'
+      - series: 'distant_signal_api_trip_plan_trim_check_total{namespace="distant-signal", pod="b", kind="compare", outcome="different"}'
+        values: '_x5 0x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, kind: compare}
+            exp_annotations:
+              summary: a trimmed trip search (compare) differs from the full one
+              description: "Set api.tripPlanTrim.enabled to false and leave the check on. The api's log has a warning for each difference."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltripplantrimdifferent
+      - eval_time: 2h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, kind: compare}
+            exp_annotations:
+              summary: a trimmed trip search (compare) differs from the full one
+              description: "Set api.tripPlanTrim.enabled to false and leave the check on. The api's log has a warning for each difference."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltripplantrimdifferent
+
+  # A new pod had a difference before its first scrape at 2h, so its series
+  # starts at 1. It fires for a day, and not again while that pod runs on.
+  - interval: 5m
+    input_series:
+      - series: 'distant_signal_api_trip_plan_trim_check_total{namespace="distant-signal", pod="a", kind="departures", outcome="different"}'
+        values: '0x24 _x400'
+      - series: 'distant_signal_api_trip_plan_trim_check_total{namespace="distant-signal", pod="b", kind="departures", outcome="different"}'
+        values: '_x23 1x576'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, kind: departures}
+            exp_annotations:
+              summary: a trimmed trip search (departures) differs from the full one
+              description: "Set api.tripPlanTrim.enabled to false and leave the check on. The api's log has a warning for each difference."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltripplantrimdifferent
+      - eval_time: 25h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, kind: departures}
+            exp_annotations:
+              summary: a trimmed trip search (departures) differs from the full one
+              description: "Set api.tripPlanTrim.enabled to false and leave the check on. The api's log has a warning for each difference."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltripplantrimdifferent
+      - eval_time: 27h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+      - eval_time: 49h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+
+  # The same, and the pod is gone after that one scrape.
+  - interval: 5m
+    input_series:
+      - series: 'distant_signal_api_trip_plan_trim_check_total{namespace="distant-signal", pod="b", kind="departures", outcome="different"}'
+        values: '_x23 1 _x400'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, kind: departures}
+            exp_annotations:
+              summary: a trimmed trip search (departures) differs from the full one
+              description: "Set api.tripPlanTrim.enabled to false and leave the check on. The api's log has a warning for each difference."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltripplantrimdifferent
+      - eval_time: 25h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, kind: departures}
+            exp_annotations:
+              summary: a trimmed trip search (departures) differs from the full one
+              description: "Set api.tripPlanTrim.enabled to false and leave the check on. The api's log has a warning for each difference."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltripplantrimdifferent
+      - eval_time: 27h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+
+  # A half hour without scrapes doesn't fire again a day later, for a
+  # difference from before it.
+  - interval: 5m
+    input_series:
+      - series: 'distant_signal_api_trip_plan_trim_check_total{namespace="distant-signal", pod="a", kind="departures", outcome="different"}'
+        values: '0x1 1x359 _x5 1x360'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, kind: departures}
+            exp_annotations:
+              summary: a trimmed trip search (departures) differs from the full one
+              description: "Set api.tripPlanTrim.enabled to false and leave the check on. The api's log has a warning for each difference."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltripplantrimdifferent
+      - eval_time: 30h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+      - eval_time: 54h10m
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+      - eval_time: 54h30m
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+      - eval_time: 55h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+
+  # A first difference at 30h, in a pod that has run for over a day.
+  - interval: 5m
+    input_series:
+      - series: 'distant_signal_api_trip_plan_trim_check_total{namespace="distant-signal", pod="a", kind="departures", outcome="different"}'
+        values: '0x359 1x360'
+    alert_rule_test:
+      - eval_time: 29h55m
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []
+      - eval_time: 30h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, kind: departures}
+            exp_annotations:
+              summary: a trimmed trip search (departures) differs from the full one
+              description: "Set api.tripPlanTrim.enabled to false and leave the check on. The api's log has a warning for each difference."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltripplantrimdifferent
+      - eval_time: 53h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, kind: departures}
+            exp_annotations:
+              summary: a trimmed trip search (departures) differs from the full one
+              description: "Set api.tripPlanTrim.enabled to false and leave the check on. The api's log has a warning for each difference."
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltripplantrimdifferent
+      - eval_time: 55h
+        alertname: DistantSignalTripPlanTrimDifferent
+        exp_alerts: []

@@ -403,6 +403,12 @@ UNWIRED: Mapping[str, Mapping[str, str]] = {
         "TRIP_PLAN_STATION_GROUPS_SHADOW_TIMEOUT_MS": optional(
             "api.tripPlanStationGroupsShadowTimeoutMs"
         ),
+        "TRIP_PLAN_TRIM_CHECK_SAMPLE": ahead_of_image(
+            "api.tripPlanTrim.checkSample", "ds-api#248"
+        ),
+        "TRIP_PLAN_TRIM_ENABLED": ahead_of_image(
+            "api.tripPlanTrim.enabled", "ds-api#248"
+        ),
         "WEBHOOK_SECRET_KEYS": optional("api.webhooks.secretKeys.existingSecret"),
         # Test credentials (ds-api's docs/test-auth.md): off by default, so
         # no render sets them; the chart renders the first four only while

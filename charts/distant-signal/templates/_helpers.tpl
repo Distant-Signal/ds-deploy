@@ -4308,3 +4308,16 @@ only control). Used by NOTES.txt and, with global.production, the guards.
 {{- $s := .Values.scheduleFeed -}}
 {{- if and $s.enabled $s.sftp.enabled (eq (toString $s.service.type) "LoadBalancer") (not $s.sftp.allowedCidrs) -}}true{{- end -}}
 {{- end -}}
+
+{{/*
+The fraction of trip plans the api checks trimmed searches on
+(api.tripPlanTrim.checkSample), or empty when it checks none. The api would
+read a value outside 0 to 1 as none, so it fails the render instead.
+*/}}
+{{- define "distant-signal.tripPlanTrimSample" -}}
+{{- $sample := toString (.Values.api.tripPlanTrim | default dict).checkSample -}}
+{{- if not (regexMatch "^(0(\\.[0-9]+)?|1(\\.0+)?)$" $sample) -}}
+{{- fail (printf "api.tripPlanTrim.checkSample is %q: it must be a number from 0 to 1." $sample) -}}
+{{- end -}}
+{{- if gt (float64 $sample) 0.0 }}{{ $sample }}{{ end -}}
+{{- end }}

@@ -2125,6 +2125,22 @@ api:
     # it). A longer page finds more departures where trains are few, and
     # takes longer.
     pageMinutes: 240
+  # -- Trimmed journey searches: a search skips the trains that can't be part
+  # of its journey, and finds the same journeys sooner. Both settings are off
+  # by default, render nothing then, and need an api image that reads them:
+  # an older one ignores them. When to turn either on:
+  # docs/trip-plan-trim.md.
+  tripPlanTrim:
+    # -- Answer `/Trips/plan?results=departures` with trimmed searches
+    # (TRIP_PLAN_TRIM_ENABLED). Turn it off if
+    # DistantSignalTripPlanTrimDifferent ever fires.
+    enabled: false
+    # -- Fraction of `/Trips/plan` requests, 0 to 1, that the api plans twice
+    # more in the background, in full and trimmed, to see that the two are
+    # the same (TRIP_PLAN_TRIM_CHECK_SAMPLE; the render fails outside it). It
+    # changes no answer. 0 checks none. Above 0 it also renders
+    # DistantSignalTripPlanTrimDifferent (with metrics.prometheusRule).
+    checkSample: 0
   # -- Most `?waypoints=` one /Trips/plan request may name (1-20; values
   # outside are clamped). Waypoints are searched as one journey whose cost
   # grows with their number; 20 measured under ~0.35 s (fastest) and ~2 s
@@ -8015,6 +8031,16 @@ metrics:
     operatorCodeUnnamed:
       enabled: true
       for: 1h
+      severity: warning
+    # DistantSignalTripPlanTrimDifferent: a trimmed journey search found
+    # something other than the full one, or failed where that worked
+    # (distant_signal_api_trip_plan_trim_check_total{outcome="different"}
+    # rose within `window`). One is a bug. Renders only with
+    # api.tripPlanTrim.checkSample above 0; see docs/trip-plan-trim.md.
+    tripPlanTrimDifferent:
+      enabled: true
+      window: 1d
+      for: 0m
       severity: warning
     loginMissingNameClaims:
       enabled: true

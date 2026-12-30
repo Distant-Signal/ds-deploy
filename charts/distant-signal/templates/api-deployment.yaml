@@ -582,6 +582,20 @@ with api.extraEnv, which replaces an entry of the same name.
               value: {{ $pageMinutes | quote }}
             {{- end }}
             {{- end }}
+            {{- /* Trimmed searches: neither variable renders at its
+                 default, so the env is unchanged. */}}
+            {{- $trim := toString (.Values.api.tripPlanTrim | default dict).enabled }}
+            {{- if not (has $trim (list "true" "false")) }}
+            {{- fail (printf "api.tripPlanTrim.enabled is %q: it must be true or false." $trim) }}
+            {{- end }}
+            {{- if eq $trim "true" }}
+            - name: TRIP_PLAN_TRIM_ENABLED
+              value: "true"
+            {{- end }}
+            {{- with include "distant-signal.tripPlanTrimSample" . }}
+            - name: TRIP_PLAN_TRIM_CHECK_SAMPLE
+              value: {{ . | quote }}
+            {{- end }}
             - name: TRIP_PLAN_MAX_WAYPOINTS
               value: {{ .Values.api.tripPlanMaxWaypoints | quote }}
             - name: TRIP_PLAN_ROAD_WATER_CHANGE_MINUTES
