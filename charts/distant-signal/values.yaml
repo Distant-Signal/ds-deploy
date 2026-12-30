@@ -3180,7 +3180,7 @@ aggregator:
   progressStallSecs: 1800
   image:
     repository: ghcr.io/distant-signal/images/aggregator
-    tag: "build.52435862468-dc5049e27c461e4f2d3162c05e14f359f0d2c4c3"
+    tag: "build.52669573195-6f35a67996a0df57f71786fc359ae8bc47c0c13e"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
     digest: "sha256:cf92ffa032ce10e4dd303927768e407583e5b04927aa27aa5797ea1f6083c106"
@@ -3463,10 +3463,10 @@ notifier:
   progressStallSecs: 900
   image:
     repository: ghcr.io/distant-signal/images/notifier
-    tag: "build.51992588882-fa2c94ae803523d19fc405bc7d2f24f4848d8023"
+    tag: "build.52669573195-6f35a67996a0df57f71786fc359ae8bc47c0c13e"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:55cefc908cca059ee8cf22c2e2c106feddd5f1e698b36d448c8da0eaef5d88a4"
+    digest: "sha256:2ac96f09fa9877d1ec84babf8c9f09c5069a7775b3f78068ee6b914458a26513"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-workers
     pullPolicy: IfNotPresent
@@ -4089,10 +4089,10 @@ enricher:
     type: Recreate
   image:
     repository: ghcr.io/distant-signal/images/enricher
-    tag: "build.51992588882-fa2c94ae803523d19fc405bc7d2f24f4848d8023"
+    tag: "build.52669573195-6f35a67996a0df57f71786fc359ae8bc47c0c13e"
     # -- Content digest override. See api.image.digest's own comment above
     # for the full rationale; same shape here.
-    digest: "sha256:06568ae3ca9d05ce05590c877611cd4a2ab16c60d99b1d9c6fa876b7d7541d15"
+    digest: "sha256:284e6178a06a823348a080adbfcac6034804064e90c5885b4c2f37171a03f1ed"
     # -- Source repository. See api.image.source.
     source: https://github.com/Distant-Signal/ds-workers
     pullPolicy: IfNotPresent
