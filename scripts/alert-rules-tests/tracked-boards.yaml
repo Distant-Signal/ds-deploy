@@ -1,0 +1,45 @@
+# promtool unit tests for DistantSignalTrackedBoardUnreadable: any unreadable
+# stored board within 1h, per kind.
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  # Registered at 0 and never incremented.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_api_tracked_board_unreadable_total{namespace="distant-signal", pod="api", kind="departure"}'
+        values: '0x200'
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: DistantSignalTrackedBoardUnreadable
+        exp_alerts: []
+
+  # One arrival board at 60m: fires, and clears 24h after it is out of the window.
+  - interval: 1m
+    input_series:
+      - series: 'distant_signal_api_tracked_board_unreadable_total{namespace="distant-signal", pod="api", kind="departure"}'
+        values: '0x1700'
+      - series: 'distant_signal_api_tracked_board_unreadable_total{namespace="distant-signal", pod="api", kind="arrival"}'
+        values: '0x59 1x1640'
+    alert_rule_test:
+      - eval_time: 58m
+        alertname: DistantSignalTrackedBoardUnreadable
+        exp_alerts: []
+      - eval_time: 65m
+        alertname: DistantSignalTrackedBoardUnreadable
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, kind: arrival}
+            exp_annotations:
+              summary: Stored arrival boards can't be read
+              description: The api left out stored boards of tracked stops in the last 1h. Their platforms and times may be missing. Check its logs.
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltrackedboardunreadable
+      - eval_time: 25h
+        alertname: DistantSignalTrackedBoardUnreadable
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: distant-signal, kind: arrival}
+            exp_annotations:
+              summary: Stored arrival boards can't be read
+              description: The api left out stored boards of tracked stops in the last 1h. Their platforms and times may be missing. Check its logs.
+              runbook_url: https://github.com/Distant-Signal/ds-deploy/blob/main/docs/alerts.md#distantsignaltrackedboardunreadable
+      - eval_time: 26h10m
+        alertname: DistantSignalTrackedBoardUnreadable
+        exp_alerts: []
