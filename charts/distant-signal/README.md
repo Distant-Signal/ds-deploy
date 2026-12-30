@@ -3414,7 +3414,7 @@ spec's §15.1.
 | `pollerTransitSchedule.networks.metrolink.situationsIntervalSecs` | `300` | Seconds between SIRI-SX fetches. |
 | `pollerTransitSchedule.networks.metrolink.situationsEnabled` | `false` | Run the SIRI-SX loop. The ingest-writer applies `transit-situations/1` (plan 4.3); a writer image older than that dead-letters every snapshot, so turn it on only once the writer has it. |
 | `pollerTransitSchedule.networks.metrolink.horizonDays` | `60` | Days of service dates stored after today. |
-| `pollerTransitSchedule.networks.metrolink.feedMaxDropFraction` | `0.3` | A feed whose line, stop or trip count fell by more than this since the last commit is refused. |
+| `pollerTransitSchedule.networks.metrolink.feedMaxDropFraction` | `0.6` | A feed whose line, stop or trip count fell by more than this since the last commit is refused. Wider than the other networks' `0.3`, as the trips fall by almost half once the Christmas timetables have gone. |
 | `pollerTransitSchedule.networks.metrolink.timetableRefresh` | `""` | `TRANSIT_TIMETABLE_REFRESH`: a one-shot timetable refresh. Set a new token (a date or a counter; 1-64 of `A-Z a-z 0-9 . _ : -`) and the producer fetches and publishes the timetable at start instead of waiting out the day. The commit records the token, so it is answered once; change it to ask again, never unset it. Empty: none. |
 | `pollerTransitSchedule.networks.metrolink.workDirSizeLimit` | `512Mi` | The `/work` emptyDir's size limit (the GTFS zip). |
 | `pollerTransitSchedule.networks.metrolink.resources` | requests `100m`/`192Mi`, limit `768Mi` | Container resource requests/limits. |
@@ -3454,7 +3454,7 @@ spec's §15.1.
 | `pollerTransitSchedule.networks.net.situationsIntervalSecs` | `300` | Seconds between SIRI-SX fetches (unused while off). |
 | `pollerTransitSchedule.networks.net.situationsEnabled` | `false` | Must stay off: NET's network file names no SIRI-SX participant, and the producer refuses to start with it on. Its stream is budgeted for the timetable only. |
 | `pollerTransitSchedule.networks.net.horizonDays` | `60` | Days of service dates stored after today. |
-| `pollerTransitSchedule.networks.net.feedMaxDropFraction` | `0.3` | As metrolink's. |
+| `pollerTransitSchedule.networks.net.feedMaxDropFraction` | `0.3` | As metrolink's, at the usual limit. |
 | `pollerTransitSchedule.networks.net.timetableRefresh` | `""` | A one-shot timetable refresh token, as metrolink's. |
 | `pollerTransitSchedule.networks.net.workDirSizeLimit` | `512Mi` | The `/work` emptyDir's size limit (the TXC zip). |
 | `pollerTransitSchedule.networks.net.resources` | requests `100m`/`192Mi`, limit `768Mi` | Container resource requests/limits. |
@@ -3478,7 +3478,7 @@ spec's §15.1.
 | `pollerTransitSchedule.networks.tfl.situationsIntervalSecs` | `300` | Unused. |
 | `pollerTransitSchedule.networks.tfl.situationsEnabled` | `false` | Must stay off: the network file names no SIRI-SX participant, and the producer refuses to start with it on. |
 | `pollerTransitSchedule.networks.tfl.horizonDays` | `60` | Days of service dates stored after today (TfL's export runs about 60 days ahead). |
-| `pollerTransitSchedule.networks.tfl.feedMaxDropFraction` | `0.3` | As metrolink's. |
+| `pollerTransitSchedule.networks.tfl.feedMaxDropFraction` | `0.3` | As metrolink's, at the usual limit. |
 | `pollerTransitSchedule.networks.tfl.timetableRefresh` | `""` | A one-shot timetable refresh token, as metrolink's. |
 | `pollerTransitSchedule.networks.tfl.workDirSizeLimit` | `512Mi` | The `/work` emptyDir's size limit (the export). |
 | `pollerTransitSchedule.networks.tfl.resources` | requests `100m`/`448Mi`, limit `1Gi` | Container resource requests/limits (332 MiB peak parsing TfL's 2026-10-26 export). |

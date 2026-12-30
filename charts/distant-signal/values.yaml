@@ -5319,10 +5319,14 @@ pollerTransitSchedule:
       situationsEnabled: false
       # -- Days of service dates stored after today (Q8).
       horizonDays: 60
-      # -- Sharp-drop guard: a feed whose line, stop or trip count fell by
-      # more than this fraction since the last commit is refused
+      # -- A feed whose line, stop or trip count fell by more than this
+      # fraction since the last commit is refused
       # (transit_feed_refused_total{reason="sharp_drop"}). 1.0 turns it off.
-      feedMaxDropFraction: 0.3
+      # Wider than the other networks' 0.3: the trips are counted once for
+      # each of the operator's timetables in the next 60 days, so they fall
+      # by 47% as the Christmas and New Year ones drop out (9,763 on
+      # 2026-12-29 to 5,194 on 2027-01-03).
+      feedMaxDropFraction: 0.6
       # -- One-shot timetable refresh (TRANSIT_TIMETABLE_REFRESH). Empty:
       # none. Set it to a new token (a date such as "2026-10-15", or a
       # counter) and the producer, which restarts for the change, fetches

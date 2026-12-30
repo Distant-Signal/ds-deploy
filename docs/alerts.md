@@ -2501,7 +2501,8 @@ fails its Job, which fires DistantSignalScheduledJobFailed (reason
 `Other`) instead, and its log says why. By `reason`:
 
 - `sharp_drop`: the line, stop or trip count fell by more than
-  `feedMaxDropFraction` (0.3) since the last commit. Compare the log's
+  `feedMaxDropFraction` (0.3; Metrolink 0.6, as its trips fall by almost
+  half once the Christmas timetables have gone) since the last commit. Compare the log's
   "parsed the timetable" counts with the last commit
   (`XREVRANGE ds:ingest:transit-<network> + - COUNT 50` as `ds-admin`,
   the newest `transit-timetable-commit/1`). A real cut (a closed line) is
